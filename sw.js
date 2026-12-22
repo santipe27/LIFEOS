@@ -1,0 +1,11 @@
+const C='lifeos-v45';
+const LOCAL=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png'];
+const CDN=['https://cdn.tailwindcss.com','https://cdn.jsdelivr.net/npm/chart.js@4.4.1','https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js'];
+self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(C).then(c=>Promise.all([c.addAll(LOCAL),...CDN.map(u=>fetch(u,{mode:'no-cors'}).then(r=>c.put(u,r)))])))});
+self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==C).map(x=>caches.delete(x)))).then(()=>clients.claim())));
+self.addEventListener('fetch',e=>{const q=e.request,u=new URL(q.url);
+if(q.method!=='GET')return;
+const own=u.origin===location.origin,lib=/^(cdn\.tailwindcss\.com|cdn\.jsdelivr\.net|fonts\.googleapis\.com|fonts\.gstatic\.com)$/.test(u.hostname);
+if(!own&&!lib)return;
+const net=()=>fetch(q).then(r=>{if(r.ok||r.type==='opaque'){const x=r.clone();caches.open(C).then(c=>c.put(q,x))}return r});
+e.respondWith(own?net().catch(()=>caches.match(q,{ignoreSearch:true})):caches.match(q).then(h=>h||net()))});
