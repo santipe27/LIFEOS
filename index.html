@@ -127,7 +127,7 @@ const f1=x=>x==null?'—':Math.round(x*10)/10;
 const sum=o=>Object.values(o||{}).reduce((a,b)=>a+(+b||0),0);
 const toast=t=>{const e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(e._t);e._t=setTimeout(()=>e.style.display='none',2200)};
 const L=a=>a.map(([id,n])=>({id,n,on:true}));
-const VER='V57';
+const VER='V58';
 const defCfg=()=>({food:L([['nat','Natural / Comida real'],['hvy','Graso / Pesado'],['ult','Ultraprocesado']]),maint:[],routine:[{id:'dnt',n:'Limpieza de dientes',on:true,t:4},{id:'dch',n:'Ducha',on:true,t:1}],place:L([['pfe','Feria'],['psu','Súper'],['pal','Almacén'],['pfa','Farmacia']]),allergy:[{id:'derm',n:'Dermatitis',on:true,tx:L([['c1','Hidratante'],['c2','Crema medicada'],['c3','Emoliente intensivo']])},{id:'asma',n:'Asma',on:true,tx:L([['i1','Inhalador de rescate'],['i2','Inhalador de mantenimiento']])}]});
 const fresh=()=>({cfg:defCfg(),days:{},projects:[],chal:[],pillars:[],cat:{food:[],train:[],shop:[],care:[],priv:[],time:[],tex:[]},priv:{},tasks:[],focus:null,jobs:[],jobFocus:null,projectsAV:[],focusAV:null,invHist:{},tasksV2:true,ui:{open:{}},sug:{}});
 const DEMO={food:['Ensalada con pollo','Tostadas con palta','Fruta','Exprimido de naranja','Milanesa con puré','Sándwich de jamón y queso','Pizza','Chocolatada','Galletitas','Desayuno','Almuerzo','Merienda','Cena'],train:['Running','Bicicleta','Musculación','Press banca','Sentadilla','Movilidad'],time:['Edición','Rodaje','Pre-producción / Guion','Gestión','Redes sociales','YouTube','Videojuegos','Lectura','Doomscrolling / Redes sin sentido','YouTube útil / Tutoriales','Videojuegos / Ocio sano','Investigación / Lectura'],shop:['Frutas y verduras','Carne','Agua','Arroz y fideos','Detergente','Leche'],care:['Corte de uñas','Limpieza facial'],txt:['','Edición del reel casi lista','Poco tiempo para cocinar','Estrés / poco sueño','Brote en los codos','Usé el inhalador','Codos y manos']};
@@ -1201,21 +1201,24 @@ const mgDay=(a,b,key)=>{if(a===undefined||a===null)return b;if(b===undefined||b=
  if(typeof a==='boolean'&&typeof b==='boolean')return a||b;
  if(typeof a==='string'&&typeof b==='string'){if(a===b||!b)return a;if(!a)return b;return key==='note'?a+'\n'+b:a}
  return a};
-function mergeData(d){const L=S;L.cfg=L.cfg||{};Object.keys(d.cfg||{}).forEach(k=>{const b=d.cfg[k];if(!Array.isArray(b))return;const a=L.cfg[k]=Array.isArray(L.cfg[k])?L.cfg[k]:[];b.forEach(x=>{if(!x||x.id===undefined)return;const y=a.find(z=>z.id===x.id);if(!y)a.push(x);else if(Array.isArray(x.tx)){y.tx=Array.isArray(y.tx)?y.tx:[];x.tx.forEach(t=>{if(!y.tx.some(z=>z.id===t.id))y.tx.push(t)})}})});
- L.days=L.days||{};Object.keys(d.days||{}).forEach(k=>{L.days[k]=k in L.days?mgDay(L.days[k],d.days[k]):d.days[k]});
- ['projects','projectsAV','jobs','pillars','chal','tasks'].forEach(k=>{if(Array.isArray(d[k]))L[k]=mgId(L[k],d[k])});
- L.cat=L.cat||{};Object.keys(d.cat||{}).forEach(k=>{L.cat[k]=mgId(L.cat[k],d.cat[k])});
- L.priv=L.priv||{};Object.keys(d.priv||{}).forEach(k=>{L.priv[k]=mgUnion(L.priv[k],d.priv[k])});
- if(d.inv){L.inv=L.inv||{};L.inv.cats=mgId(L.inv.cats,d.inv.cats);L.inv.items=mgId(L.inv.items,d.inv.items)}
- L.invHist=L.invHist||{};Object.keys(d.invHist||{}).forEach(k=>{if(!L.invHist[k])L.invHist[k]=d.invHist[k]});
- L.sug=L.sug||{};Object.keys(d.sug||{}).forEach(k=>{L.sug[k]=mgUnion(L.sug[k],d.sug[k])});
- ['focus','focusAV','jobFocus'].forEach(k=>{if(!L[k]&&d[k])L[k]=d[k]});
- L.rec=L.rec||{};Object.keys(d.rec||{}).forEach(k=>{if(!L.rec[k]||d.rec[k].gen>L.rec[k].gen)L.rec[k]=d.rec[k]});
- if(d.gx){if(!L.gx)L.gx=d.gx;else{['cats','items','fix'].forEach(k=>L.gx[k]=mgId(L.gx[k],d.gx[k]));L.gx.det=L.gx.det||{};Object.keys(d.gx.det||{}).forEach(k=>L.gx.det[k]=mgUnion(L.gx.det[k],d.gx.det[k]))}}
- L.gxGoal=L.gxGoal||d.gxGoal||0;L.debts=mgId(L.debts,d.debts);if(d.reg){L.reg=L.reg||{md:{},al:{},seen:{}};Object.assign(L.reg.seen,d.reg.seen);['md','al'].forEach(t=>Object.keys(d.reg[t]||{}).forEach(k=>L.reg[t][k]=mgId(L.reg[t][k],d.reg[t][k])))}
- if(d.mood){L.mood=L.mood||{items:[],days:{}};L.mood.items=mgId(L.mood.items,d.mood.items);L.mood.days=L.mood.days||{};Object.keys(d.mood.days||{}).forEach(k=>{const w=a=>(a||[]).map(e=>({...e,tag:e.id,id:e.k||e.id}));L.mood.days[k]=mgId(w(L.mood.days[k]),w(d.mood.days[k])).map(({tag,...e})=>({...e,k:e.id,id:tag}))})}}
-const imMerge=d=>{try{localStorage.setItem(K+'.prev',JSON.stringify(S))}catch(e){}const u=Math.max(S.upd||0,d.upd||0);mergeData(d);try{MIG()}catch(e){}S.upd=u;LAST=sig();save();EXM=null;CFGP=null;cur=today();render();scrollTo(0,0);toast('Datos fusionados ✓')};
-const imApply=o=>{try{localStorage.setItem(K+'.prev',JSON.stringify(S))}catch(e){}S=o;S.demoAsked=true;try{MIG()}catch(e){}LAST=sig();save();EXM=null;CFGP=null;v='dash';cur=today();render();scrollTo(0,0);toast('Datos importados ✓')};
+const stb=x=>JSON.stringify(x,(k,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.keys(v).sort().reduce((o,q)=>(o[q]=v[q],o),{}):v);
+const isO=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
+const keyed=a=>{const n={},m=new Map();(Array.isArray(a)?a:[]).forEach(x=>{const k=isO(x)?String(x.k??x.id??x.t??stb(x)):stb(x);n[k]=(n[k]||0)+1;m.set(k+'#'+n[k],x)});return m};
+/* fusión de 3 vías: b=última sincronización, l=este equipo, r=Drive, p=lado más nuevo */
+function m3(b,l,r,p,key){
+ const L=stb(l),R=stb(r);if(L===R)return l;
+ const B=stb(b);if(L===B)return r;if(R===B)return l;
+ if(l===undefined)return r;if(r===undefined)return l;
+ if(Array.isArray(l)&&Array.isArray(r)){const kb=keyed(b),kl=keyed(l),kr=keyed(r),out=[];
+  new Set([...(p==='r'?kr:kl).keys(),...(p==='r'?kl:kr).keys()]).forEach(k=>{const v=m3(kb.get(k),kl.get(k),kr.get(k),p);if(v!==undefined)out.push(v)});return out}
+ if(isO(l)&&isO(r)){const o={};new Set([...Object.keys(l),...Object.keys(r)]).forEach(k=>{const v=m3(isO(b)?b[k]:undefined,l[k],r[k],p,k);if(v!==undefined)o[k]=v});return o}
+ if(l===''||l===null)return r;if(r===''||r===null)return l;
+ if(key==='note'&&typeof l==='string'&&typeof r==='string')return l.includes(r)?l:r.includes(l)?r:l+'\n'+r;
+ return p==='r'?r:l}
+function mergeData(d,base){const p=(d.upd||0)>(S.upd||0)?'r':'l',ui=S.ui,o=m3(base,S,d,p);
+ o.ui=ui;Object.values(o.days||{}).forEach(e=>{if(e&&e.tw&&e.tw.length)twSync(e)});S=o}
+const imMerge=(d,base)=>{try{localStorage.setItem(K+'.prev',JSON.stringify(S))}catch(e){}const u=Math.max(S.upd||0,d.upd||0);mergeData(d,base);try{MIG()}catch(e){}S.upd=u;LAST=sig();save();EXM=null;CFGP=null;cur=today();render();scrollTo(0,0);toast('Datos fusionados ✓')};
+const imApply=o=>{try{localStorage.removeItem(K+'.base')}catch(e){}try{localStorage.setItem(K+'.prev',JSON.stringify(S))}catch(e){}S=o;S.demoAsked=true;try{MIG()}catch(e){}LAST=sig();save();EXM=null;CFGP=null;v='dash';cur=today();render();scrollTo(0,0);toast('Datos importados ✓')};
 const imJson=t=>{let o;try{o=JSON.parse(String(t).trim())}catch(e){return toast('El texto no es un respaldo válido')}const d=(o&&o.app==='lifeos'&&o.data)?o.data:o;if(!d||!d.cfg||!d.cat||typeof d.days!=='object')return toast('Esto no parece un respaldo de Life OS');
  if(o.partial&&IMM!=='merge')return toast('Es un respaldo parcial de 7 días: elegí "Fusionar"');
  if(IMM==='merge')return dlg('Se van a FUSIONAR los datos del respaldo ('+Object.keys(d.days).length+' días, '+((d.projects||[]).length+(d.projectsAV||[]).length)+' proyectos, '+(d.jobs||[]).length+' trabajos'+(o.exported?', exportado el '+String(o.exported).slice(0,10):'')+') con los de este dispositivo. No se borra nada de lo que ya tienes. Antes se guarda una copia por si necesitas volver atrás. ¿Continuar?',null,()=>imMerge(d));
@@ -1329,7 +1332,9 @@ const b=document.getElementById('syb');
 const ls=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){return null}};
 const hash=s=>{let h=5381;for(let i=0;i<s.length;i++)h=(h*33^s.charCodeAt(i))>>>0;return h+':'+s.length};
 const empty=()=>!Object.keys(S.days||{}).length&&!(S.jobs||[]).length&&!(S.projects||[]).length&&!(S.projectsAV||[]).length&&!((S.gx||{}).items||[]).length&&!((S.gx||{}).fix||[]).length&&!((S.mood||{}).items||[]).length;
-const done=(mt,msg)=>{ls(MK,JSON.stringify({mt,h:hash(sig())}));toast(msg)};
+const sigOf=o=>JSON.stringify(o,(k,v)=>k==='upd'||k==='ui'?undefined:v);
+/* guarda como base exactamente lo que quedó en Drive */
+const done=(mt,fid,data,msg)=>{ls(MK,JSON.stringify({mt,fid,h:hash(sigOf(data))}));ls(K+'.base',JSON.stringify(data));toast(msg)};
 function auth(){return new Promise((ok,no)=>{
   if(tok&&Date.now()<exp)return ok();
   let id=GID||ls(K+'.gid');
@@ -1347,21 +1352,15 @@ async function api(path,o={}){
   return r.json()}
 const body=()=>JSON.stringify({app:'lifeos',exported:new Date().toISOString(),data:S});
 async function push(f){
-  let r;
-  if(f)r=await api('upload/drive/v3/files/'+f.id+'?uploadType=media&fields=modifiedTime',{method:'PATCH',headers:{'Content-Type':'application/json'},body:body()});
+  const snap=body(),data=JSON.parse(snap).data;let r;
+  if(f)r=await api('upload/drive/v3/files/'+f.id+'?uploadType=media&fields=id,modifiedTime',{method:'PATCH',headers:{'Content-Type':'application/json'},body:snap});
   else{const x='lifeosbnd',p='--'+x+'\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n';
-    r=await api('upload/drive/v3/files?uploadType=multipart&fields=modifiedTime',{method:'POST',headers:{'Content-Type':'multipart/related; boundary='+x},body:p+JSON.stringify({name:NAME})+'\r\n'+p+body()+'\r\n--'+x+'--'})}
-  done(r.modifiedTime,'Subido a Drive ✓')}
-function ask(){return new Promise(ok=>{
-  const d=document.createElement('div');
-  d.style.cssText='position:fixed;inset:0;background:#000c;z-index:99;display:flex;align-items:center;justify-content:center;padding:16px';
-  d.innerHTML='<div class="pn" style="max-width:360px"><div class="text-sm mb-3">Hay datos distintos en este dispositivo y en Drive. ¿Qué hago?</div>'+[['merge','Fusionar los dos'],['drive','Usar lo de Drive'],['local','Usar lo de este dispositivo'],['','Cancelar']].map(([k,t])=>'<button class="btn w-full mb-2" data-k="'+k+'">'+t+'</button>').join('')+'</div>';
-  d.onclick=e=>{const k=e.target.dataset.k;if(k===undefined)return;d.remove();ok(k)};
-  document.body.appendChild(d)})}
-async function sync(){
+    r=await api('upload/drive/v3/files?uploadType=multipart&fields=id,modifiedTime',{method:'POST',headers:{'Content-Type':'multipart/related; boundary='+x},body:p+JSON.stringify({name:NAME})+'\r\n'+p+snap+'\r\n--'+x+'--'})}
+  done(r.modifiedTime,r.id,data,'Sincronizado ✓')}
+const find=async()=>(await api('drive/v3/files?q='+encodeURIComponent("name='"+NAME+"' and trashed=false")+'&orderBy=modifiedTime desc&fields=files(id,modifiedTime)')).files[0];
+async function sync(n=0){
   await auth();
-  const q=encodeURIComponent("name='"+NAME+"' and trashed=false");
-  const f=(await api('drive/v3/files?q='+q+'&orderBy=modifiedTime desc&fields=files(id,modifiedTime)')).files[0];
+  const f=await find();
   if(!f){if(empty())return toast('No hay datos para subir');return push()}
   let m=null;try{m=JSON.parse(ls(MK))}catch(e){}
   const remote=!m||m.mt!==f.modifiedTime,local=!m||m.h!==hash(sig());
@@ -1370,10 +1369,14 @@ async function sync(){
     if(!remote)return push(f)}
   const d=(await api('drive/v3/files/'+f.id+'?alt=media')).data;
   if(!d||!d.cfg||!d.days)throw Error('El archivo de Drive no es un respaldo válido');
-  const c=empty()||!local?'drive':await ask();
-  if(c==='drive'){imApply(d);done(f.modifiedTime,'Actualizado desde Drive ✓')}
-  else if(c==='merge'){imMerge(d);await push(f)}
-  else if(c==='local')await push(f)}
+  /* si otro equipo subió mientras leíamos, empezar de nuevo */
+  if((await find()).modifiedTime!==f.modifiedTime){if(n<2)return sync(n+1);throw Error('Drive está cambiando: probá de nuevo')}
+  if(empty()||!local){const raw=JSON.parse(JSON.stringify(d));imApply(d);return done(f.modifiedTime,f.id,raw,'Actualizado desde Drive ✓')}
+  let base;try{base=JSON.parse(ls(K+'.base'))||undefined}catch(e){}
+  /* base de otro archivo, o equipo vaciado: no propagar borrados */
+  const nd=o=>Object.keys((o||{}).days||{}).length;
+  if(base&&((m&&m.fid!==f.id)||nd(S)<nd(base)/2))base=undefined;
+  imMerge(d,base);await push(f)}
 b.onclick=async()=>{if(busy)return;busy=true;b.textContent='Sincronizando…';
   try{await sync()}catch(e){toast(e.message)}
   busy=false;b.textContent='⟳ Sincronizar'};
