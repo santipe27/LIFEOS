@@ -127,7 +127,7 @@ const f1=x=>x==null?'—':Math.round(x*10)/10;
 const sum=o=>Object.values(o||{}).reduce((a,b)=>a+(+b||0),0);
 const toast=t=>{const e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(e._t);e._t=setTimeout(()=>e.style.display='none',2200)};
 const L=a=>a.map(([id,n])=>({id,n,on:true}));
-const VER='V62';
+const VER='V63';
 const defCfg=()=>({food:L([['nat','Natural / Comida real'],['hvy','Graso / Pesado'],['ult','Ultraprocesado']]),maint:[],routine:[{id:'dnt',n:'Limpieza de dientes',on:true,t:4},{id:'dch',n:'Ducha',on:true,t:1}],place:L([['pfe','Feria'],['psu','Súper'],['pal','Almacén'],['pfa','Farmacia']]),allergy:[{id:'derm',n:'Dermatitis',on:true,tx:L([['c1','Hidratante'],['c2','Crema medicada'],['c3','Emoliente intensivo']])},{id:'asma',n:'Asma',on:true,tx:L([['i1','Inhalador de rescate'],['i2','Inhalador de mantenimiento']])}]});
 const fresh=()=>({cfg:defCfg(),days:{},projects:[],chal:[],pillars:[],cat:{food:[],train:[],shop:[],care:[],priv:[],time:[],tex:[]},priv:{},tasks:[],focus:null,jobs:[],jobFocus:null,projectsAV:[],focusAV:null,invHist:{},tasksV2:true,ui:{open:{}},sug:{}});
 const DEMO={food:['Ensalada con pollo','Tostadas con palta','Fruta','Exprimido de naranja','Milanesa con puré','Sándwich de jamón y queso','Pizza','Chocolatada','Galletitas','Desayuno','Almuerzo','Merienda','Cena'],train:['Running','Bicicleta','Musculación','Press banca','Sentadilla','Movilidad'],time:['Edición','Rodaje','Pre-producción / Guion','Gestión','Redes sociales','YouTube','Videojuegos','Lectura','Doomscrolling / Redes sin sentido','YouTube útil / Tutoriales','Videojuegos / Ocio sano','Investigación / Lectura'],shop:['Frutas y verduras','Carne','Agua','Arroz y fideos','Detergente','Leche'],care:['Corte de uñas','Limpieza facial'],txt:['','Edición del reel casi lista','Poco tiempo para cocinar','Estrés / poco sueño','Brote en los codos','Usé el inhalador','Codos y manos']};
@@ -597,6 +597,7 @@ function ci(){
  ${acc('food',1,'Alimentación',nF?nF+' comidas':'—',bFood,'food')}
  ${acc('train',2,'Entrenamiento',(e.ti||[]).length?(e.ti.length+' act · '+(tr.min||0)+' min'):'—',bTrain,'train')}
  ${acc('time',3,'Horas del día',tlH(e)?fh(tlH(e))+' h':'—',bTime,'time')}
+ ${window.scrBox?scrBox():''}
  ${acc('maint',4,'Tareas y mantenimiento',(e.td||[]).length?((e.td||[]).length+' hechas'):(Object.keys(e.tp||{}).length?'avance parcial':'—'),bMaint)}
  ${acc('hyg',5,'Higiene y cuidado personal',Rr.map(x=>slots(x).filter(Boolean).length+'/'+(x.t||1)).join(' · ')||'—',bHyg,'hyg')}
  ${acc('alg',6,'Alergias',algS,bAlg,'alg')}
@@ -956,7 +957,7 @@ function jobs(only){
   if(!q&&L.length&&(isR(JM)||JM==='all'||/^\d{4}$/.test(JM||'')))return [...new Set(L.map(jGk))].map(k=>{const g=L.filter(x=>jGk(x)===k),o=!!S.ui.open['jm_'+k];return `<div class="flex items-center gap-2 mb-2" onclick="jmTgl('${k}')" style="cursor:pointer;background:#1b1f1c;color:#D97746;border-radius:3px;padding:8px 10px"><div class="flex-1 text-sm" style="font-weight:600;letter-spacing:.06em">${MN(k)} <span class="mono text-[10px] text-[#7A827E]">${g.length} trabajo${g.length===1?'':'s'}</span></div><div class="mono text-[11px] text-right">${mny(S$(g.filter(isAp),x=>x.budget))}${S$(g,jPend)>0?`<span class="text-[#7A827E]"> · pend. ${mny(S$(g,jPend))}</span>`:''}</div><span class="text-[#7A827E]">${o?'▴':'▾'}</span></div>${o?fz(g,k):''}`}).join('');
   return jSearchBox()+(fz(L,'')||`<div class="text-sm text-[#7A827E]">${S.jobs.length?'No hay trabajos en '+(JM==='all'?'esta vista':MN(mon).toLowerCase())+'.':'Crea tu primer trabajo arriba.'}</div>`)};
  const isY=/^\d{4}$/.test(JM||'');
- const jbar=stickyBar(JM==='all'?'TODOS LOS TRABAJOS':MN(mon),'jmGo(-1)','jmGo(1)',`<div class="flex flex-nowrap gap-1 justify-center w-full"><button class="btn sm ${!JM?'on':''}" onclick="jmSet(null)">Este mes</button><button class="btn sm ${isY?'on':''}" onclick="jmSet(today().slice(0,4))">Año</button><button class="btn sm ${isR(JM)||JM==='all'?'on':''}" onclick="jRg()">Rango</button><button class="btn sm" onclick="jAll(false)" title="Cerrar todo" aria-label="Cerrar todo"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 4l5 5 5-5M7 20l5-5 5 5"/></svg></button>${moneyBtn()}</div>${isR(JM)||JM==='all'?`<div class="flex flex-wrap gap-2 justify-center items-center w-full">${isR(JM)?JM.split(':').map((x,i)=>`<label class="lbl flex items-center gap-1">${i?'a':'de'}<input type="month" class="inp mono" style="width:auto;min-height:34px" value="${x}" onchange="jRg(${i},this.value)"></label>`).join(''):`<button class="btn sm" onclick="jRg()">Elegir meses</button>`}<button class="btn sm ${JM==='all'?'on':''}" onclick="jmSet('all')">Todo</button></div>`:''}<div class="flex flex-wrap gap-2 justify-center w-full" style="border-top:1px solid #4a524e;padding-top:8px">${[['','Todos'],['pend','Saldo pendiente'],['romi','Con '+esc(partner())]].map(([k,l])=>`<button class="btn sm ${JF===k?'on':''}" onclick="JF='${k}';render()">${l}</button>`).join('')}</div>`);
+ const jbar=stickyBar(JM==='all'?'TODOS LOS TRABAJOS':MN(mon),'jmGo(-1)','jmGo(1)',`<div class="flex flex-wrap gap-1 justify-center w-full"><button class="btn sm ${!JM?'on':''}" onclick="jmSet(null)">Mes</button><button class="btn sm ${isY?'on':''}" onclick="jmSet(today().slice(0,4))">Año</button><button class="btn sm ${JM==='all'?'on':''}" onclick="jmSet('all')">Todo</button><button class="btn sm ${isR(JM)?'on':''}" onclick="jRg()">Rango</button><button class="btn sm" onclick="jAll(false)" title="Cerrar todo" aria-label="Cerrar todo"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 4l5 5 5-5M7 20l5-5 5 5"/></svg></button>${moneyBtn()}</div>${isR(JM)?`<div class="flex flex-wrap gap-2 justify-center items-center w-full">${JM.split(':').map((x,i)=>`<label class="lbl flex items-center gap-1">${i?'a':'de'}<input type="month" class="inp mono" style="width:auto;min-height:34px" value="${x}" onchange="jRg(${i},this.value)"></label>`).join('')}</div>`:''}<div class="flex flex-wrap gap-2 justify-center w-full" style="border-top:1px solid #4a524e;padding-top:8px">${[['','Todos'],['pend','Saldo pendiente'],['romi','Con '+esc(partner())]].map(([k,l])=>`<button class="btn sm ${JF===k?'on':''}" onclick="JF='${k}';render()">${l}</button>`).join('')}</div>`);
  const todo=S.jobs.filter(j=>['rod','ap'].includes(stOf(j))&&!jFut(j)&&(j.tasks||[]).some(q=>!q.d)),byD=(a,b)=>String(jDate(a)||'9').localeCompare(String(jDate(b)||'9'));
   const todoRow=x=>{const c=STJ[stOf(x)],t=x.tasks||[],nx=t.find(q=>!q.d),d=String(jDate(x));return `<button class="btn w-full text-left mb-2" style="border-left:3px solid ${c.bg};height:auto;padding:8px 10px" onclick="jobGo('${x.id}')"><div class="flex items-center gap-2"><span class="flex-1 min-w-0 text-sm">${S.jobFocus===x.id?'★ ':''}${esc(x.n)}</span><span class="mono text-[11px] text-[#7A827E]">${t.length?t.filter(q=>q.d).length+'/'+t.length+' pasos':''}</span></div><div class="mono text-[11px] text-[#7A827E]">${[x.cli,d?d.slice(8,10)+'/'+d.slice(5,7):''].filter(Boolean).map(esc).join(' · ')}</div>${nx?`<div class="text-[11px]" style="color:#D97746">Siguiente: ${esc(nx.t)}</div>`:t.length?'<div class="text-[11px] text-[#6E8576]">Pasos completos, falta cerrarlo</div>':''}</button>`};
   const todoB=()=>[['rod','Rodados, para trabajar'],['ap','Aprobados, falta rodar']].map(([k,l])=>{const L=todo.filter(x=>stOf(x)===k).sort(byD);return L.length?`<div class="lbl mb-2 mt-1">${l} · ${L.length}</div>${L.map(todoRow).join('')}`:''}).join('')||'<div class="text-sm text-[#7A827E]">No hay trabajos con pasos pendientes.</div>';
@@ -1415,7 +1416,7 @@ if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceW
 </script>
 <script>
 /* ---- TIEMPO EN PANTALLA (datos de la extensión Webtime) ---- */
-let ST='pc',SR=1,SD=false;
+let ST='pc',SR=1,SD=false,SB=false;
 const SCOL=['#D97746','#6E8576','#6690BF','#C4A84E','#9B7BB8','#5FA39A','#B8697A'];
 const sdur=ms=>{const m=Math.round(ms/60000);return m<60?m+' min':Math.floor(m/60)+' h '+String(m%60).padStart(2,'0')+' min'};
 const sset=(k,x)=>{if(k==='t')ST=x;else if(k==='r')SR=x;else SD=x;render()};
@@ -1439,24 +1440,34 @@ window.lifeosScreen=data=>{
  return{days:Object.keys(data).length,blocks};
 };
 function scrBox(){
- const sum={apps:{},sites:{}};
- for(let i=0;i<SR;i++){const x=((S.screen||{})[addD(cur,-i)]||{})[ST]||{};
-  for(const k in sum)for(const n in x[k]||{})sum[k][n]=(sum[k][n]||0)+x[k][n]}
- const list=(title,o)=>{
-  const L=Object.entries(o).filter(a=>a[1]>=60000).sort((a,b)=>b[1]-a[1]);
-  if(!L.length)return '';
-  const tot=L.reduce((a,x)=>a+x[1],0),max=L[0][1];let acu=0;
-  const col=i=>SCOL[i%SCOL.length];
-  const donut=SD?`<div style="width:170px;height:170px;border-radius:50%;margin:0 auto 14px;background:conic-gradient(${L.map((x,i)=>{const a=acu/tot*100;acu+=x[1];return `${col(i)} ${a}% ${acu/tot*100}%`}).join(',')});-webkit-mask:radial-gradient(circle,transparent 54px,#000 55px);mask:radial-gradient(circle,transparent 54px,#000 55px)"></div>`:'';
-  return `<div class="flex justify-between lbl mt-3 mb-2"><span>${title}</span><span>${sdur(tot)}</span></div>${donut}<div style="max-height:300px;overflow-y:auto">${L.map(([n,ms],i)=>`<div class="mb-2"><div class="flex justify-between gap-2 text-sm"><span class="truncate"><i style="display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;background:${col(i)}"></i>${esc(n)}</span><span class="mono" style="flex:none">${SD?Math.round(ms/tot*100)+' % · ':''}${sdur(ms)}</span></div>${SD?'':`<div style="height:8px;width:${ms/max*100}%;background:${col(i)}"></div>`}</div>`).join('')}</div>`};
+ const all=S.screen||{};
+ const days=SR===0?Object.keys(all):Array.from({length:SR},(_,i)=>addD(cur,-i));
+ const sum={apps:{},sites:{}},nd={apps:0,sites:0};
+ for(const d of days){const x=(all[d]||{})[ST]||{};
+  for(const k in sum){const E2=Object.entries(x[k]||{});if(E2.some(a=>a[1]>=1000))nd[k]++;for(const [n,ms] of E2)sum[k][n]=(sum[k][n]||0)+ms}}
+ const avg=SR>1;
+ const vals=k=>Object.entries(sum[k]).map(([n,ms])=>[n,avg?ms/Math.max(nd[k],1):ms]).filter(a=>a[1]>=(avg?1000:60000)).sort((a,b)=>b[1]-a[1]);
+ const col=i=>SCOL[i%SCOL.length];
+ const tt=L=>L.reduce((a,x)=>a+x[1],0);
+ const list=(L,sub)=>{
+  const tot=tt(L),max=(L[0]||[0,1])[1];let acu=0;
+  const donut=SD&&tot?`<div style="width:170px;height:170px;border-radius:50%;margin:0 auto 14px;background:conic-gradient(${L.map((x,i)=>{const a=acu/tot*100;acu+=x[1];return `${col(i)} ${a}% ${acu/tot*100}%`}).join(',')});-webkit-mask:radial-gradient(circle,transparent 54px,#000 55px);mask:radial-gradient(circle,transparent 54px,#000 55px)"></div>`:'';
+  return donut+L.map(([n,ms],i)=>{
+   const row=`<div class="flex justify-between gap-2 text-sm"><span class="truncate"><i style="display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;background:${col(i)}"></i>${esc(n)}${sub&&/^brave/i.test(n)?' ▾':''}</span><span class="mono" style="flex:none">${SD?Math.round(ms/tot*100)+' % · ':''}${sdur(ms)}</span></div>${SD?'':`<div style="height:8px;width:${ms/max*100}%;background:${col(i)}"></div>`}`;
+   return sub&&/^brave/i.test(n)?`<details class="mb-2" ${SB?'open':''} ontoggle="SB=this.open"><summary style="cursor:pointer;list-style:none">${row}</summary>${sub}</details>`:`<div class="mb-2">${row}</div>`}).join('')};
+ const apps=vals('apps'),sites=ST==='pc'?vals('sites'):[];
+ const wrap=x=>`<div style="margin:8px 0 4px 8px;padding-left:10px;border-left:2px solid var(--bd);max-height:260px;overflow-y:auto">${x}</div>`;
+ const sub=sites.length?wrap(list(sites)):'';
+ const hasB=apps.some(a=>/^brave/i.test(a[0]));
+ let body='';
+ if(apps.length)body=`<div class="flex justify-between lbl mt-3 mb-2"><span>${ST==='pc'?'Programas':'Aplicaciones'}${avg?' · promedio por día':''}</span><span>${sdur(tt(apps))}</span></div>${list(apps,sub)}${avg?`<div class="lbl mt-2">${nd.apps} ${nd.apps===1?'día':'días'} con datos</div>`:''}`;
+ if(sub&&!hasB)body+=`<details class="mt-3" ${SB?'open':''} ontoggle="SB=this.open"><summary class="lbl" style="cursor:pointer">Sitios web en Brave${avg?' · promedio por día':''} · ${sdur(tt(sites))}</summary>${sub}</details>`;
  const btn=(k,val,now,t)=>`<button class="btn sm ${now===val?'on':''}" aria-pressed="${now===val}" onclick="sset('${k}',${typeof val==='string'?`'${val}'`:val})">${t}</button>`;
- const body=list(ST==='pc'?'Programas':'Aplicaciones',sum.apps)+(ST==='pc'?list('Sitios web en Brave',sum.sites):'');
- return `<div class="pn mt-4" id="sec_screen"><div class="ttl mb-3">Tiempo en pantalla</div>
+ return `<div class="pn" id="sec_screen"><div class="ttl mb-3">Tiempo en pantalla</div>
  <div class="flex gap-2 mb-2">${btn('t','pc',ST,'Computadora')}${btn('t','phone',ST,'Celular')}</div>
- <div class="flex flex-wrap gap-2">${btn('r',1,SR,'Este día')}${btn('r',7,SR,'7 días')}${btn('r',30,SR,'30 días')}<span style="flex:1"></span>${btn('d',false,SD,'Barras')}${btn('d',true,SD,'Dona')}</div>
- ${body||'<div class="text-sm mt-3">Sin datos en este período. Abrí Webtime en Brave y tocá «Sincronizar con Life OS».</div>'}</div>`;
+ <div class="flex flex-wrap gap-2">${btn('r',1,SR,'Este día')}${btn('r',7,SR,'7 días')}${btn('r',30,SR,'30 días')}${btn('r',0,SR,'Total')}<span style="flex:1"></span>${btn('d',false,SD,'Barras')}${btn('d',true,SD,'Dona')}</div>
+ ${SR===0&&apps.length?`<div class="lbl mt-3">Total acumulado</div>`:''}${body||'<div class="text-sm mt-3">Sin datos en este período. Abrí Webtime en Brave y tocá «Sincronizar con Life OS».</div>'}</div>`;
 }
-const ciBase=ci;ci=()=>ciBase()+scrBox();
 render();
 </script>
 </body></html>
