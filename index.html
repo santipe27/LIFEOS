@@ -127,7 +127,7 @@ const f1=x=>x==null?'—':Math.round(x*10)/10;
 const sum=o=>Object.values(o||{}).reduce((a,b)=>a+(+b||0),0);
 const toast=t=>{const e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(e._t);e._t=setTimeout(()=>e.style.display='none',2200)};
 const L=a=>a.map(([id,n])=>({id,n,on:true}));
-const VER='V80';
+const VER='V89';
 const defCfg=()=>({food:L([['nat','Natural / Comida real'],['hvy','Graso / Pesado'],['ult','Ultraprocesado']]),maint:[],routine:[{id:'dnt',n:'Limpieza de dientes',on:true,t:4},{id:'dch',n:'Ducha',on:true,t:1}],place:L([['pfe','Feria'],['psu','Súper'],['pal','Almacén'],['pfa','Farmacia']]),allergy:[{id:'derm',n:'Dermatitis',on:true,tx:L([['c1','Hidratante'],['c2','Crema medicada'],['c3','Emoliente intensivo']])},{id:'asma',n:'Asma',on:true,tx:L([['i1','Inhalador de rescate'],['i2','Inhalador de mantenimiento']])}]});
 const fresh=()=>({cfg:defCfg(),days:{},projects:[],chal:[],pillars:[],cat:{food:[],train:[],shop:[],care:[],priv:[],time:[],tex:[]},priv:{},tasks:[],focus:null,jobs:[],jobFocus:null,projectsAV:[],focusAV:null,invHist:{},tasksV2:true,ui:{open:{}},sug:{}});
 const DEMO={food:['Ensalada con pollo','Tostadas con palta','Fruta','Exprimido de naranja','Milanesa con puré','Sándwich de jamón y queso','Pizza','Chocolatada','Galletitas','Desayuno','Almuerzo','Merienda','Cena'],train:['Running','Bicicleta','Musculación','Press banca','Sentadilla','Movilidad'],time:['Edición','Rodaje','Pre-producción / Guion','Gestión','Redes sociales','YouTube','Videojuegos','Lectura','Doomscrolling / Redes sin sentido','YouTube útil / Tutoriales','Videojuegos / Ocio sano','Investigación / Lectura'],shop:['Frutas y verduras','Carne','Agua','Arroz y fideos','Detergente','Leche'],care:['Corte de uñas','Limpieza facial'],txt:['','Edición del reel casi lista','Poco tiempo para cocinar','Estrés / poco sueño','Brote en los codos','Usé el inhalador','Codos y manos']};
@@ -1233,7 +1233,61 @@ const mdRen=id=>dlg('Nuevo nombre',mdItem(id).n,n=>{n=n.trim();if(n)mut(()=>mdIt
 const mdDel=id=>dlg('¿Eliminar "'+mdItem(id).n+'"? Se quita también de los días y sus notas.',null,()=>mut(()=>{S.mood.items=S.mood.items.filter(x=>x.id!==id);for(const d in S.mood.days){S.mood.days[d]=S.mood.days[d].filter(e=>e.id!==id);if(!S.mood.days[d].length)delete S.mood.days[d]}}));
 const mdAll=b=>{['md_cal','md_day','md_tags','md_notes'].forEach(k=>S.ui.open[k]=b);save();render()};
 const pvTabs=()=>`<div class="flex gap-2 mb-3">${[['reg','Registro'],['md','Ánimo']].map(([k,l])=>`<button class="btn sm ${PVT===k?'on':''}" onclick="PVT='${k}';render();scrollTo(0,0)">${l}</button>`).join('')}</div>`;
-function mood(){mdInit();return `<div class="flex flex-wrap items-center justify-between gap-2 mb-3"><div class="ttl">Estado de ánimo</div><button class="btn sm" onclick="go('ci')">← Volver</button></div>${pvTabs()}${dateBar()}${pvSec('md_day','Registro del día',regDay('md',cur).length+' reg.',()=>regBox('md'))}${pvSec('md_cal','Calendario','',()=>calNav()+`<div class="flex flex-wrap gap-6">${calendar(d=>regColor('md',d),'setDate')}</div>`)}`}
+/* ---- V81: ciclo de ella (dentro de Ánimo) ---- */
+const AZ='#2563EB',AZP='#1E3A8A99';
+const cyInit=()=>{S.cy=S.cy||{p:[],n:{}}};
+const cyMerge=L=>L.slice().sort((a,b)=>a.s.localeCompare(b.s)).reduce((o,x)=>{const l=o[o.length-1];if(l&&diff(l.s,x.s)<=l.d+1)l.d=Math.max(l.d,diff(l.s,x.s)+x.d);else o.push({s:x.s,d:x.d});return o},[]);
+const cyLen=()=>{const P=S.cy.p,g=P.slice(1).map((x,i)=>diff(P[i].s,x.s)).filter(n=>n>=18&&n<=45).slice(-6);return g.length?Math.round(g.reduce((a,b)=>a+b,0)/g.length):28};
+function cyPh(d){const P=S.cy.p;let i=-1;P.forEach((x,k)=>{if(x.s<=d)i=k});if(i<0)return null;
+ const nx=P[i+1];let len=nx?diff(P[i].s,nx.s):cyLen(),df=diff(P[i].s,d),est=false,dur=P[i].d;
+ if(nx&&len>45){if(df>=45)return null;len=cyLen()}
+ if(!nx&&df>=len){if(df>=len*6)return null;df%=len;est=true}
+ const day=df+1,ov=len-13,k=day<=dur?'men':day<ov-3?'fol':day<=ov+1?'ovu':'lut';return{k,day,len,est}}
+const CYF={men:['Menstruación','Suele haber más cansancio y molestias; el ánimo tiende a ir mejorando con los días.','Deseo: en promedio más bajo, aunque varía mucho de una persona a otra.','Descanso, calor, paciencia y preguntarle qué necesita.'],
+fol:['Fase folicular','Suele subir la energía y el ánimo estar más liviano.','Deseo: suele ir en aumento.','Buen momento para planes, salidas y proyectos juntos.'],
+ovu:['Ventana de ovulación (estimada)','Suele ser un tramo de buena energía y sociabilidad.','Deseo: en promedio es cuando más alto está.','Tiempo de calidad y cercanía. Es también la ventana fértil.'],
+lut:['Fase lútea','Más sensibilidad, cansancio o irritabilidad, sobre todo en los días previos al período.','Deseo: suele bajar, aunque a algunas personas les repunta justo antes del período.','Escuchar sin apurar, evitar discusiones innecesarias y dar mimo sin esperar nada.']};
+const cyColor=d=>{const p=cyPh(d),c=regDay('md',d).map(e=>RC[e.c][0]);if(p&&p.k==='men'){if(!p.est)return split([AZ,...c]);if(d>today())return split([AZP,...c])}return split(c)};
+const cyAdd=()=>{if(cur>today())return toast('Elegí hoy o un día pasado');mut(()=>S.cy.p=cyMerge([...S.cy.p,{s:cur,d:3}]))};
+const cyDur=(s,n)=>mut(()=>{const x=S.cy.p.find(z=>z.s===s);x.d=Math.min(10,Math.max(1,x.d+n))});
+const cyDel=s=>dlg('¿Borrar este período?',null,()=>mut(()=>S.cy.p=S.cy.p.filter(x=>x.s!==s)));
+function cyImport(f){if(!f)return;f.text().then(t=>{let D;try{D=JSON.parse(t).data}catch(e){}
+ if(!D||!D.lx||!D.lx.l)return toast('No es un respaldo de su app');
+ mut(()=>{S.cy.p=cyMerge([...S.cy.p,...(D.lx.per||[])]);
+  Object.entries(D.days||{}).forEach(([d,o])=>{const x=o.lx;if(!x)return;const m=x.meta||{},L=[];
+   ['mood','pmood','psym','sym'].forEach(k=>(x[k]||[]).forEach(n=>{const i=(m[k]||{})[n]||{};L.push(n+(i.p?' '+i.p+'%':'')+(i.n?': '+i.n:''))}));
+   if(L.length)S.cy.n[d]=[...new Set(L)]})});toast('Datos importados')})}
+const cyTxt=(t)=>`<div class="text-sm mt-2">${t}</div>`;
+let CYM=false,CYS=null,CYHI=false;
+const CYH={men:'Estrógeno y progesterona están bajos. El útero se desprende de su capa interna; puede haber cólicos, dolor lumbar o de cabeza y poca energía.',
+fol:'El estrógeno va subiendo mientras madura un óvulo. Suele mejorar la energía, la concentración y las ganas de hacer cosas.',
+ovu:'El estrógeno llega a su pico y se libera el óvulo. Puede haber flujo más transparente y elástico o una molestia leve en un costado.',
+lut:'Sube la progesterona y, si no hay embarazo, al final caen las hormonas. Puede haber hinchazón, pechos sensibles, antojos, peor sueño y cambios de humor.'};
+function cyAll(){const L=cyLen(),ov=L-13,dur=S.cy.p.length?S.cy.p[S.cy.p.length-1].d:4;
+ const R={men:[1,dur],fol:[dur+1,ov-4],ovu:[ov-3,ov+1],lut:[ov+2,L]},now=cyPh(cur);
+ const btns=`<div class="flex flex-wrap gap-2 mb-2">${Object.keys(CYF).map(k=>`<button class="btn sm ${CYS===k?'on':''}" style="${now&&now.k===k?'border-color:'+AZ:''}" onclick="CYS=CYS==='${k}'?null:'${k}';render()">${{men:'Menstruación',fol:'Folicular',ovu:'Ovulación',lut:'Lútea'}[k]}</button>`).join('')}</div>`;
+ return btns+Object.keys(CYF).filter(k=>k===CYS).map(k=>`<div class="mb-3 p-2" style="border-left:4px solid ${now&&now.k===k?AZ:'#232825'}"><div class="text-sm"><b>${CYF[k][0]}</b></div><div class="lbl">Días ${R[k][0]} a ${R[k][1]}, aprox.</div>${[CYH[k],...CYF[k].slice(1,3),'Cómo acompañar: '+CYF[k][3]].map(cyTxt).join('')}</div>`).join('')}
+function cyBox(){const p=cyPh(cur),P=S.cy.p,last=P[P.length-1],n=S.cy.n[cur];
+ let nx=last&&addD(last.s,cyLen());const late=nx&&nx<today();
+ return `${p?`<div class="p-2 mb-3" style="border-left:4px solid ${AZ}"><div class="ttl">${CYF[p.k][0]}</div><div class="lbl">Día ${p.day} de unos ${p.len}${p.est?', estimado':''}</div>${CYF[p.k].slice(1,3).map(cyTxt).join('')}${cyTxt('Cómo acompañar: '+CYF[p.k][3])}</div>`:cyTxt('Sin datos del ciclo para este día.')}
+ ${n?`<div class="lbl">Sus notas de este día</div>${cyTxt(n.map(esc).join('<br>'))}`:''}
+ <button class="btn sm mt-3" onclick="CYM=!CYM;render()">${CYM?'Ver menos':'Ver más'}</button>${CYM?`<div class="mt-3">${cyAll()}</div>`:''}
+ ${nx?cyTxt(late?'Se esperaba el '+fmtD(nx)+'. Si ya le vino, registralo.':'Próximo período estimado: '+fmtD(nx)):''}
+ <div class="flex flex-wrap gap-2 mt-3 mb-3"><button class="btn sm on" onclick="cyAdd()">Le vino el ${fmtD(cur)}</button></div>
+ ${P.length?`<button class="btn sm mb-2" onclick="CYHI=!CYHI;render()">Historial (${P.length}) ${CYHI?'▴':'▾'}</button>`:''}
+ ${(CYHI?P.slice().reverse():[]).map(x=>`<div class="flex items-center gap-2 mb-1"><div class="flex-1 text-sm">${fmtD(x.s)} ${x.s.slice(0,4)}, ${x.d} días</div><button class="btn sm" aria-label="Un día menos" onclick="cyDur('${x.s}',-1)">−</button><button class="btn sm" aria-label="Un día más" onclick="cyDur('${x.s}',1)">+</button><button class="btn sm" aria-label="Borrar" onclick="cyDel('${x.s}')">×</button></div>`).join('')}
+ <div class="lbl mt-3" style="line-height:1.6">Fases y deseo son promedios de estudios, no una regla sobre ella: lo que ella diga vale más. No sirve como método anticonceptivo.</div>`}
+const RGI=[3,2,0];
+const rgDot=(i,n)=>`<i style="display:inline-block;width:${n}px;height:${n}px;border-radius:50%;background:${PVB[i]};border:1px solid #EAECEB"></i>`;
+const rgMarks=d=>pvDay(d).map(pvLvOf).filter(i=>RGI.includes(i)).map(i=>rgDot(i,7)).join('');
+function rgStats(only){const R={};Object.keys(CYF).forEach(k=>R[k]={0:0,2:0,3:0});
+ Object.keys(S.priv||{}).forEach(d=>{const p=d<=today()&&cyPh(d);if(p)pvDay(d).forEach(x=>{const i=pvLvOf(x);if(RGI.includes(i))R[p.k][i]++})});
+ const v=R[only],t=v[0]+v[2]+v[3];return `<div class="flex gap-4 text-sm mt-1">${RGI.map(i=>`<span class="flex items-center gap-2">${rgDot(i,12)}<span class="mono">${v[i]}${t?' ('+Math.round(v[i]/t*100)+'%)':''}</span></span>`).join('')}</div>`}
+function cyStats(){const R={};Object.keys(CYF).forEach(k=>R[k]={g:0,y:0,r:0,n:{}});
+ Object.entries((S.reg||{}).md||{}).forEach(([d,L])=>{const p=cyPh(d);if(p&&!p.est||p&&d<=today())L.forEach(e=>{if(R[p.k][e.c]!==undefined)R[p.k][e.c]++})});
+ Object.entries(S.cy.n).forEach(([d,L])=>{const p=cyPh(d);if(p)L.forEach(t=>{const w=esc(t.split(':')[0].replace(/ \d+%$/,''));R[p.k].n[w]=(R[p.k].n[w]||0)+1})});
+ return Object.entries(R).map(([k,v])=>`<div class="mb-3"><div class="text-sm"><b>${CYF[k][0]}</b></div><div class="flex gap-3 text-sm">${['g','y','r'].map(c=>`<span style="color:${RC[c][0]}">${RC[c][1]} ${v[c]}</span>`).join('')}</div>${rgStats(k)}</div>`).join('')}
+function mood(){mdInit();cyInit();return `<div class="flex flex-wrap items-center justify-between gap-2 mb-3"><div class="ttl">Estado de ánimo</div><button class="btn sm" onclick="go('ci')">← Volver</button></div>${pvTabs()}${dateBar()}${pvSec('md_day','Registro del día',regDay('md',cur).length+' reg.',()=>regBox('md'))}${pvSec('md_cy','Su ciclo',(p=>p?CYF[p.k][0]:'')(cyPh(cur)),cyBox)}${pvSec('md_cal','Calendario','',()=>calNav()+`<div class="flex flex-wrap gap-6">${calendar(cyColor,'setDate',rgMarks)}</div><div class="lbl mt-3">Azul: período. Azul tenue: estimado.</div>`)}${pvSec('md_st','Ánimo y registro según su ciclo','',cyStats)}`}
 /* ---- CONFIG ---- */
 const LST=k=>k[0]==='@'?S.pillars.find(p=>p.id===k.slice(1)).items:k[0]==='%'?S.cfg.allergy.find(a=>a.id===k.slice(1)).tx:S.cfg[k];
 const cD=(k,i)=>dlg('¿Eliminar "'+LST(k)[i].n+'"? Los registros pasados se conservan.',null,()=>mut(()=>{const id=LST(k)[i].id;LST(k).splice(i,1);if(k==='food'){S.cat.food.forEach(it=>it.tags=(it.tags||[]).filter(t=>t!==id));recalcAll()}}));
