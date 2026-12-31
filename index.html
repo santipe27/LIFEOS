@@ -127,7 +127,7 @@ const f1=x=>x==null?'—':Math.round(x*10)/10;
 const sum=o=>Object.values(o||{}).reduce((a,b)=>a+(+b||0),0);
 const toast=t=>{const e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(e._t);e._t=setTimeout(()=>e.style.display='none',2200)};
 const L=a=>a.map(([id,n])=>({id,n,on:true}));
-const VER='V98';
+const VER='V99';
 const defCfg=()=>({food:L([['nat','Natural / Comida real'],['hvy','Graso / Pesado'],['ult','Ultraprocesado']]),maint:[],routine:[{id:'dnt',n:'Limpieza de dientes',on:true,t:4},{id:'dch',n:'Ducha',on:true,t:1}],place:L([['pfe','Feria'],['psu','Súper'],['pal','Almacén'],['pfa','Farmacia']]),allergy:[{id:'derm',n:'Dermatitis',on:true,tx:L([['c1','Hidratante'],['c2','Crema medicada'],['c3','Emoliente intensivo']])},{id:'asma',n:'Asma',on:true,tx:L([['i1','Inhalador de rescate'],['i2','Inhalador de mantenimiento']])}]});
 const fresh=()=>({cfg:defCfg(),days:{},projects:[],chal:[],pillars:[],cat:{food:[],train:[],shop:[],care:[],priv:[],time:[],tex:[]},priv:{},tasks:[],focus:null,jobs:[],jobFocus:null,projectsAV:[],focusAV:null,invHist:{},tasksV2:true,ui:{open:{}},sug:{}});
 const DEMO={food:['Ensalada con pollo','Tostadas con palta','Fruta','Exprimido de naranja','Milanesa con puré','Sándwich de jamón y queso','Pizza','Chocolatada','Galletitas','Desayuno','Almuerzo','Merienda','Cena'],train:['Running','Bicicleta','Musculación','Press banca','Sentadilla','Movilidad'],time:['Edición','Rodaje','Pre-producción / Guion','Gestión','Redes sociales','YouTube','Videojuegos','Lectura','Doomscrolling / Redes sin sentido','YouTube útil / Tutoriales','Videojuegos / Ocio sano','Investigación / Lectura'],shop:['Frutas y verduras','Carne','Agua','Arroz y fideos','Detergente','Leche'],care:['Corte de uñas','Limpieza facial'],txt:['','Edición del reel casi lista','Poco tiempo para cocinar','Estrés / poco sueño','Brote en los codos','Usé el inhalador','Codos y manos']};
@@ -1672,13 +1672,13 @@ const scrTot=(d,src)=>Object.entries((((S.screen||{})[d]||{})[src]||{}).apps||{}
 const scrDay=d=>scrTot(d,'pc')+scrTot(d,'phone');
 const scrGoal=()=>dlg('Objetivo de horas en pantalla por día (compu + celular). Ej: 6',String(S.cfg.scrGoal||''),x=>{const n=parseFloat(String(x).replace(',','.'));mut(()=>{if(n>0&&n<=24)S.cfg.scrGoal=n;else delete S.cfg.scrGoal})});
 function scrData(src){
- const all=S.screen||{},days=SR===0?Object.keys(all):Array.from({length:SR},(_,i)=>addD(cur,-i));
+ const all=S.screen||{},days=SR===0||SR==='avg'?Object.keys(all):Array.from({length:SR},(_,i)=>addD(cur,-i));
  const sum={apps:{},sites:{},nav:{}},nd={apps:0,sites:0,nav:0};
  for(const d of days){const x=(all[d]||{})[src]||{},A=Object.entries(x.apps||{});
   const part={apps:A.filter(a=>!isNav(src,a[0])),nav:A.filter(a=>isNav(src,a[0])),sites:src==='pc'?Object.entries(x.sites||{}):[]};
   for(const k in part){if(part[k].some(a=>a[1]>=1000))nd[k]++;for(const [n,ms] of part[k])sum[k][n]=(sum[k][n]||0)+ms}}
  const o={nd};
- for(const k in sum){const div=SR>1?Math.max(k==='nav'?nd.apps:nd[k],1):1;o[k]=Object.entries(sum[k]).map(([n,ms])=>[n,ms/div]).filter(a=>a[1]>=1000).sort((a,b)=>b[1]-a[1])}
+ for(const k in sum){const div=SR>1||SR==='avg'?Math.max(k==='nav'?nd.apps:nd[k],1):1;o[k]=Object.entries(sum[k]).map(([n,ms])=>[n,ms/div]).filter(a=>a[1]>=1000).sort((a,b)=>b[1]-a[1])}
  return o;
 }
 const scrSum=L=>L.reduce((a,x)=>a+x[1],0);
@@ -1696,25 +1696,58 @@ function scrList(L,sub,donut,limit){
 const scrBtn=(k,val,now,t)=>`<button type="button" class="btn sm ${now===val?'on':''}" aria-pressed="${now===val}" onclick="sset('${k}',${typeof val==='string'?`'${val}'`:val})">${t}</button>`;
 const scrHead=(t,v)=>`<div class="flex justify-between lbl mt-4 mb-2"><span>${t}</span><span>${v}</span></div>`;
 const SDET={};
+const scrPer=()=>SR>1||SR==='avg'?' · promedio por día':SR===0?' · total':'';
+const SCATS=['Productividad','Social','Ocio','Navegación','Utilidades','Otros'];
+const SRULES=[['Social',/whatsapp|instagram|facebook|messenger|telegram|tiktok|twitter|^x$|x\.com|snapchat|discord|llamar|teléfono|mensajes|linkedin/i],
+ ['Ocio',/youtube|netflix|spotify|prime ?video|disney|max\.com|twitch|reddit|aether|sx2|pcsx2|\bgta|grand theft|steam|game|juego/i],
+ ['Productividad',/resolve|davinci|lightroom|photoshop|premiere|after effects|inkscape|claude|chatgpt|gemini|docs|drive|gmail|mail|calendar|calendario|notion|keep|word|excel|sheets|higgsfield|artlist|github|life ?os|terminal|code/i],
+ ['Utilidades',/finder|ajustes|settings|one ui|inicio|reloj|c[aá]mara|galer[ií]a|fotos|archivos|localsend|ebrou|prex|banco|calculadora|^google$|play store/i],
+ ['Navegación',/chrome|brave|safari|firefox|edge|internet/i]];
+const scrCatOf=n=>(S.cfg.appCat||{})[n]||(SRULES.find(r=>r[1].test(n))||['Otros'])[0];
+/* el tiempo de Brave se reparte según los sitios visitados */
+function scrCatSum(src,o){
+ const sum={},add=(c,ms)=>sum[c]=(sum[c]||0)+ms,ts=scrSum(o.sites);
+ for(const [n,ms] of o.apps){
+  if(src==='pc'&&/^brave/i.test(n)&&ts)for(const [site,t] of o.sites)add(scrCatOf(site),ms*t/ts);
+  else add(scrCatOf(n),ms)}
+ return sum;
+}
+const scrCats=sum=>{const L=Object.entries(sum).filter(a=>a[1]>=1000).sort((a,b)=>b[1]-a[1]);return L.length?scrHead('Categorías','')+scrList(L,'',SD):''};
+function scrOverview(){
+ const pc=scrData('pc'),ph=scrData('phone'),a=scrSum(pc.apps),b=scrSum(ph.apps);
+ let total=a+b;
+ if(SR>1||SR==='avg'){const ds=SR==='avg'?Object.keys(S.screen||{}):Array.from({length:SR},(_,i)=>addD(cur,-i));const V=ds.map(scrDay).filter(x=>x>0);total=V.length?V.reduce((x,y)=>x+y,0)/V.length:0}
+ if(!total)return '<div class="text-sm mt-3">Sin datos en este período. Probá con 7 días o Total, o sincronizá desde Webtime.</div>';
+ const sum=scrCatSum('pc',pc);for(const [c,ms] of Object.entries(scrCatSum('phone',ph)))sum[c]=(sum[c]||0)+ms;
+ const row=(t,ms,big)=>`<div class="flex justify-between gap-2 mb-1" style="${big?'font-size:18px;font-weight:700':'font-size:14px'}"><span>${t}</span><span class="mono">${ms?sdur(ms):'—'}</span></div>`;
+ return scrHead('Tiempo'+scrPer(),'')+row('Total',total,1)+row('Computadora',a)+row('Celular',b)+scrCats(sum);
+}
+let SCE=false;
+function scrCatEdit(src,apps){
+ const sites=src==='pc'?scrData('pc').sites:[],names=[...apps.filter(a=>!(sites.length&&/^brave/i.test(a[0]))),...sites].map(a=>a[0]);
+ window.SCN=names;
+ return `<div class="mt-2"><button type="button" class="btn sm ${SCE?'on':''}" onclick="SCE=!SCE;render()">✎ Categorías</button>${SCE?`<div class="mt-2" style="max-height:300px;overflow-y:auto">${names.map((n,i)=>`<label class="flex justify-between items-center gap-2 mb-1 text-sm"><span class="truncate">${esc(n)}</span><select class="inp" style="width:auto" onchange="scrCatSet(${i},this.value)">${SCATS.map(c=>`<option ${scrCatOf(n)===c?'selected':''}>${c}</option>`).join('')}</select></label>`).join('')}</div>`:''}</div>`;
+}
+const scrCatSet=(i,c)=>mut(()=>{S.cfg.appCat=S.cfg.appCat||{};S.cfg.appCat[window.SCN[i]]=c});
 function scrDetail(src){
- const per=SR>1?' · promedio por día':SR===0?' · total':'',open=!!SDET[src],o=scrData(src),name=src==='pc'?'Computadora':'Celular';
+ const per=scrPer(),open=!!SDET[src],o=scrData(src),name=src==='pc'?'Computadora':'Celular';
  const wrap=x=>`<div style="margin:8px 0 4px 8px;padding-left:10px;border-left:2px solid var(--bd);max-height:260px;overflow-y:auto">${x}</div>`;
  const sub=o.sites.length?wrap(scrList(o.sites,'',SD)):'';
  const brave=o.apps.some(a=>/^brave/i.test(a[0]));
  let body=scrHead(name+per,o.apps.length?sdur(scrSum(o.apps)):'—');
  if(!o.apps.length&&!sub&&!o.nav.length)return body+'<div class="text-sm">Sin datos en este período. Probá con 7 días o Total, o sincronizá desde Webtime.</div>';
- body+=scrList(o.apps,sub,SD,open?0:5);
+ body+=scrCats(scrCatSum(src,o))+scrHead(src==='pc'?'Programas':'Aplicaciones','')+scrList(o.apps,sub,SD,open?0:5);
  if(open&&sub&&!brave)body+=scrHead('Sitios web en Brave'+per,sdur(scrSum(o.sites)))+sub;
  if(open&&o.nav.length)body+=scrHead('Navegación (no suma al total)',sdur(scrSum(o.nav)))+scrList(o.nav,'',false);
  if(o.apps.length>5||o.nav.length||(sub&&!brave))body+=`<button type="button" class="btn sm mt-1 ${open?'on':''}" aria-expanded="${open}" onclick="SDET['${src}']=!SDET['${src}'];render()">${open?'Ocultar detalle':'Ver detalle'}</button>`;
- return body;
+ return body+scrCatEdit(src,o.apps);
 }
 function scrBody(){
- const tabs=`<div class="flex flex-wrap gap-2 mb-2">${scrBtn('t','ov',ST,'Resumen')}${scrBtn('t','pc',ST,'Computadora')}${scrBtn('t','phone',ST,'Celular')}</div><div class="flex flex-wrap gap-2">${scrBtn('r',1,SR,'Este día')}${scrBtn('r',7,SR,'7 días')}${scrBtn('r',30,SR,'30 días')}${scrBtn('r',0,SR,'Total')}</div><div class="flex justify-end gap-2 mt-2">${scrBtn('d',false,SD,'Barras')}${scrBtn('d',true,SD,'Dona')}</div>`;
+ const tabs=`<div class="flex flex-wrap gap-2 mb-2">${scrBtn('t','ov',ST,'Resumen')}${scrBtn('t','pc',ST,'Computadora')}${scrBtn('t','phone',ST,'Celular')}</div><div class="flex flex-wrap gap-2">${scrBtn('r',1,SR,'Este día')}${scrBtn('r',7,SR,'7 días')}${scrBtn('r',30,SR,'30 días')}${scrBtn('r',0,SR,'Total')}${scrBtn('r','avg',SR,'Promedio')}</div><div class="flex justify-end gap-2 mt-2">${scrBtn('d',false,SD,'Barras')}${scrBtn('d',true,SD,'Dona')}</div>`;
  if(ST!=='ov')return tabs+scrDetail(ST);
  const G=S.cfg.scrGoal,now=scrDay(cur);
  const goal=G?`<div class="text-sm mt-3" style="color:${now>G*36e5?'#E5483D':'#2EA86B'}">${now>G*36e5?'Te pasaste '+sdur(now-G*36e5):'Te quedan '+sdur(G*36e5-now)} · objetivo ${fh(G)} h</div>`:'<div class="text-sm mt-3">Tocá ⚙ para fijar tu objetivo de horas.</div>';
- return tabs+goal+scrDetail('pc')+scrDetail('phone');
+ return tabs+goal+scrOverview();
 }
 /* ---- calendario del dashboard ---- */
 let CSD='all';
