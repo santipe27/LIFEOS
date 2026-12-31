@@ -127,7 +127,7 @@ const f1=x=>x==null?'—':Math.round(x*10)/10;
 const sum=o=>Object.values(o||{}).reduce((a,b)=>a+(+b||0),0);
 const toast=t=>{const e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(e._t);e._t=setTimeout(()=>e.style.display='none',2200)};
 const L=a=>a.map(([id,n])=>({id,n,on:true}));
-const VER='V100';
+const VER='v1.05';
 const defCfg=()=>({food:L([['nat','Natural / Comida real'],['hvy','Graso / Pesado'],['ult','Ultraprocesado']]),maint:[],routine:[{id:'dnt',n:'Limpieza de dientes',on:true,t:4},{id:'dch',n:'Ducha',on:true,t:1}],place:L([['pfe','Feria'],['psu','Súper'],['pal','Almacén'],['pfa','Farmacia']]),allergy:[{id:'derm',n:'Dermatitis',on:true,tx:L([['c1','Hidratante'],['c2','Crema medicada'],['c3','Emoliente intensivo']])},{id:'asma',n:'Asma',on:true,tx:L([['i1','Inhalador de rescate'],['i2','Inhalador de mantenimiento']])}]});
 const fresh=()=>({cfg:defCfg(),days:{},projects:[],chal:[],pillars:[],cat:{food:[],train:[],shop:[],care:[],priv:[],time:[],tex:[]},priv:{},tasks:[],focus:null,jobs:[],jobFocus:null,projectsAV:[],focusAV:null,invHist:{},tasksV2:true,ui:{open:{}},sug:{}});
 const DEMO={food:['Ensalada con pollo','Tostadas con palta','Fruta','Exprimido de naranja','Milanesa con puré','Sándwich de jamón y queso','Pizza','Chocolatada','Galletitas','Desayuno','Almuerzo','Merienda','Cena'],train:['Running','Bicicleta','Musculación','Press banca','Sentadilla','Movilidad'],time:['Edición','Rodaje','Pre-producción / Guion','Gestión','Redes sociales','YouTube','Videojuegos','Lectura','Doomscrolling / Redes sin sentido','YouTube útil / Tutoriales','Videojuegos / Ocio sano','Investigación / Lectura'],shop:['Frutas y verduras','Carne','Agua','Arroz y fideos','Detergente','Leche'],care:['Corte de uñas','Limpieza facial'],txt:['','Edición del reel casi lista','Poco tiempo para cocinar','Estrés / poco sueño','Brote en los codos','Usé el inhalador','Codos y manos']};
@@ -1619,7 +1619,24 @@ async function sync(n=0){
   imMerge(d,base);await push(f)}
 b.onclick=async()=>{if(busy)return;busy=true;b.textContent='Sincronizando…';
   try{await sync()}catch(e){toast(e.message)}
-  busy=false;b.textContent='⟳ Sincronizar'};
+  busy=false;seen='';label()};
+/* texto del botón según el estado */
+const nDiff=(x,y)=>{if(JSON.stringify(x)===JSON.stringify(y))return 0;
+  if(Array.isArray(x)&&Array.isArray(y)){const A=x.map(v=>JSON.stringify(v)),B=y.map(v=>JSON.stringify(v));return Math.max(A.filter(v=>!B.includes(v)).length,B.filter(v=>!A.includes(v)).length,1)}
+  if(x&&y&&typeof x==='object'&&typeof y==='object')return [...new Set([...Object.keys(x),...Object.keys(y)])].filter(k=>k!=='upd'&&k!=='ui').reduce((s,k)=>s+nDiff(x[k],y[k]),0);
+  return 1};
+let seen='',txt='';
+function label(){
+  if(busy)return;
+  if(!tok||Date.now()>=exp){seen='';b.textContent='⟳ Activar sincronización';return}
+  let m=null;try{m=JSON.parse(ls(MK))}catch(e){}
+  const now=hash(sig());
+  if(now!==seen){seen=now;let n=0;
+    if(!m||m.h!==now){try{n=nDiff(JSON.parse(ls(K+'.base')),JSON.parse(JSON.stringify(S)))}catch(e){}n=n||1}
+    txt=n?'⟳ '+n+(n===1?' cambio':' cambios')+' por sincronizar':'✓ Al día'}
+  b.textContent=txt}
+setInterval(label,3000);
+label();
 /* automático: sube los cambios mientras dure el permiso de Google (dura cerca de 1 h) */
 let lastSig='';
 async function auto(){
@@ -1627,13 +1644,13 @@ async function auto(){
   let m=null;try{m=JSON.parse(ls(MK))}catch(e){}
   if(!m)return; /* la primera vez siempre es manual */
   const now=sig(),local=m.h!==hash(now),stable=now===lastSig;lastSig=now;
-  if(!tok||Date.now()>=exp){b.textContent=local?'⟳ Sincronizar · hay cambios':'⟳ Sincronizar';return}
+  if(!tok||Date.now()>=exp)return;
   const a=document.activeElement;
   if(/^(INPUT|TEXTAREA|SELECT)$/.test(a?a.tagName:'')||(typeof TLED!=='undefined'&&TLED!==null))return;
   if(local&&!stable)return; /* espera a que termines de cargar datos */
   busy=true;
   try{const f=await find();if(f&&(local||f.modifiedTime!==m.mt))await sync()}catch(e){}
-  busy=false}
+  busy=false;seen='';label()}
 setInterval(auto,60000);
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js');
 })();
@@ -1703,7 +1720,7 @@ function scrDonut(L){
 }
 function scrList(L,sub,donut,limit){
  const tot=scrSum(L),max=(L[0]||[0,1])[1];
- return (donut&&tot?scrDonut(L):'')+L.slice(0,limit||L.length).map(([n,ms],i)=>{
+ return (donut&&tot?scrDonut(L):'')+L.filter(a=>a[1]>=60000).slice(0,limit||L.length).map(([n,ms],i)=>{
   const c=SCOL[i%SCOL.length],br=sub&&/^brave/i.test(n);
   const row=`<div class="flex justify-between gap-2 text-sm"><span class="truncate"><i style="display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;background:${c}"></i>${esc(n)}${br?' ▾':''}</span><span class="mono" style="flex:none">${donut?Math.round(ms/tot*100)+' % · ':''}${sdur(ms)}</span></div>${donut?'':`<div style="height:8px;width:${ms/max*100}%;background:${c}"></div>`}`;
   return br?`<details class="mb-2" ${SB?'open':''} ontoggle="SB=this.open"><summary style="cursor:pointer;list-style:none">${row}</summary>${sub}</details>`:`<div class="mb-2">${row}</div>`}).join('');
@@ -1718,32 +1735,55 @@ const SRULES=[['Social',/whatsapp|instagram|facebook|messenger|telegram|tiktok|t
  ['Productividad',/resolve|davinci|lightroom|photoshop|premiere|after effects|inkscape|claude|chatgpt|gemini|docs|drive|gmail|mail|calendar|calendario|notion|keep|word|excel|sheets|higgsfield|artlist|github|life ?os|terminal|code/i],
  ['Utilidades',/finder|ajustes|settings|one ui|inicio|reloj|c[aá]mara|galer[ií]a|fotos|archivos|localsend|ebrou|prex|banco|calculadora|^google$|play store/i],
  ['Navegación',/chrome|brave|safari|firefox|edge|internet/i]];
-const scrCatOf=n=>(S.cfg.appCat||{})[n]||(SRULES.find(r=>r[1].test(n))||['Otros'])[0];
+const scrCatOf=n=>(S.cfg.appCat||{})[n]||(S.cfg.appCat||{})[appKey(n)]||(SRULES.find(r=>r[1].test(n))||['Otros'])[0];
 /* el tiempo de Brave se reparte según los sitios visitados */
-function scrCatSum(src,o){
- const sum={},add=(c,ms)=>sum[c]=(sum[c]||0)+ms,ts=scrSum(o.sites);
+function scrCatSum(src,o,sum={}){
+ const add=(n,ms,f)=>{const c=scrCatOf(n),k=f+'|'+n;sum[c]=sum[c]||{};sum[c][k]=(sum[c][k]||0)+ms},ts=scrSum(o.sites),own=src==='pc'?'Mac':'Móvil';
  for(const [n,ms] of o.apps){
-  if(src==='pc'&&/^brave/i.test(n)&&ts)for(const [site,t] of o.sites)add(scrCatOf(site),ms*t/ts);
-  else add(scrCatOf(n),ms)}
+  if(src==='pc'&&/^brave/i.test(n)&&ts)for(const [site,t] of o.sites)add(site,ms*t/ts,'Web');
+  else add(n,ms,own)}
  return sum;
 }
-const scrCats=sum=>{const L=Object.entries(sum).filter(a=>a[1]>=1000).sort((a,b)=>b[1]-a[1]);return L.length?scrHead('Categorías','')+scrList(L,'',SD):''};
+const CATO={},APPO={};let SCN=[];
+/* "web.whatsapp.com" y "WhatsApp" son la misma cosa */
+const ALIAS={'mail.google':'gmail','drive.google':'drive','docs.google':'docs','music.youtube':'youtube music','brave browser':'brave','google chrome':'chrome','twitter':'x'};
+const clean=n=>n.replace(/[\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g,'').trim();
+const appKey=n=>{if(/ikariam/i.test(n))return 'ikariam';const k=clean(n).toLowerCase().replace(/^(www|web|m|app)\./,'').replace(/\.(com|net|org|tv|ai|so|gg|io)(\.[a-z]{2})?$/,'');return ALIAS[k]||k};
+function appGroups(x){
+ const G={};
+ for(const [k,ms] of Object.entries(x)){const i=k.indexOf('|'),f=k.slice(0,i),n=k.slice(i+1),g=G[appKey(n)]=G[appKey(n)]||{key:appKey(n),label:n,names:[],parts:{},t:0};
+  if(f!=='Web')g.label=clean(n);if(g.key==='ikariam')g.label='Ikariam';g.names.push(n);g.parts[f]=(g.parts[f]||0)+ms;g.t+=ms}
+ return Object.values(G).filter(g=>g.t>=60000).sort((a,b)=>b.t-a.t);
+}
+function appRow(g,c,bar){const k=SCN.push(g.names)-1,P=Object.entries(g.parts),id=c+':'+g.key;
+   const line=`<div class="flex justify-between gap-2"><span class="truncate">${esc(g.label)}${P.length>1?' ▾':''} <small class="text-[10px] text-[#7A827E]">${[...new Set(P.map(([f])=>f==='Móvil'?'móvil':'Mac'))].join(' · ')}</small></span><span class="mono" style="flex:none">${sdur(g.t)}</span></div>`;
+   const name=P.length>1?`<details data-k="${esc(id)}" ${APPO[id]?'open':''} ontoggle="APPO[this.dataset.k]=this.open"><summary style="cursor:pointer;list-style:none">${line}</summary>${P.map(([f,t])=>`<div class="flex justify-between gap-2 text-[11px] text-[#7A827E]" style="padding-left:10px"><span>${f}</span><span class="mono">${sdur(t)}</span></div>`).join('')}</details>`:line;
+   return `<div class="flex items-start gap-2 mb-1 text-sm"><div class="flex-1 min-w-0">${name}</div><select class="inp" style="width:auto;flex:none" aria-label="Categoría de ${esc(g.label)}" onchange="scrCatSet(${k},this.value)">${SCATS.map(o=>`<option ${o===c?'selected':''}>${o}</option>`).join('')}</select></div>${bar?`<div style="height:8px;margin-bottom:8px;width:${bar.w}%;background:${bar.c}"></div>`:''}`}
+const SEC={cat:true,app:false,dcat:true,dapp:true};
+const scrSec=(k,t,body)=>`<details class="mt-3" ${SEC[k]?'open':''} ontoggle="SEC['${k}']=this.open"><summary class="lbl" style="cursor:pointer;padding:6px 0">${t}</summary><div class="mt-2">${body}</div></details>`;
+function scrApps(sum){
+ const all={};for(const x of Object.values(sum))for(const [k,ms] of Object.entries(x))all[k]=(all[k]||0)+ms;
+ const G=appGroups(all),max=(G[0]||{t:1}).t;
+ return (SD?scrDonut(G.map(g=>[g.label,g.t])):'')+G.map((g,i)=>appRow(g,scrCatOf(g.names[0]),{w:g.t/max*100,c:SCOL[i%SCOL.length]})).join('');
+}
+function scrCats(sum,bare){
+ const L=Object.entries(sum).map(([c,x])=>[c,Object.values(x).reduce((a,b)=>a+b,0),appGroups(x)]).filter(a=>a[1]>=60000).sort((a,b)=>b[1]-a[1]);
+ if(!L.length)return '';
+ const tot=L.reduce((a,x)=>a+x[1],0),max=L[0][1];
+ return (bare?'':scrHead('Categorías','toca para ver y editar'))+(SD?scrDonut(L):'')+L.map(([c,ms,apps],i)=>{
+  const col=SCOL[i%SCOL.length];
+  return `<details class="mb-2" ${CATO[c]?'open':''} ontoggle="CATO['${c}']=this.open"><summary style="cursor:pointer;list-style:none"><div class="flex justify-between gap-2 text-sm"><span><i style="display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;background:${col}"></i>${c} ▾</span><span class="mono">${SD?Math.round(ms/tot*100)+' % · ':''}${sdur(ms)}</span></div>${SD?'':`<div style="height:8px;width:${ms/max*100}%;background:${col}"></div>`}</summary><div style="margin:6px 0 4px 8px;padding-left:10px;border-left:2px solid var(--bd);max-height:260px;overflow-y:auto">${apps.map(g=>appRow(g,c)).join('')}</div></details>`}).join('');
+}
+const scrCatSet=(i,c)=>mut(()=>{S.cfg.appCat=S.cfg.appCat||{};SCN[i].forEach(n=>{S.cfg.appCat[n]=c;S.cfg.appCat[appKey(n)]=c})});
 function scrOverview(){
  const pc=scrData('pc'),ph=scrData('phone'),a=scrSum(pc.apps),b=scrSum(ph.apps);
  let total=a+b;
  if(SR>1||SR==='avg'){const ds=SR==='avg'?Object.keys(S.screen||{}):Array.from({length:SR},(_,i)=>addD(cur,-i));const V=ds.map(scrDay).filter(x=>x>0);total=V.length?V.reduce((x,y)=>x+y,0)/V.length:0}
  if(!total)return '<div class="text-sm mt-3">Sin datos en este período. Probá con 7 días o Total, o sincronizá desde Webtime.</div>';
- const sum=scrCatSum('pc',pc);for(const [c,ms] of Object.entries(scrCatSum('phone',ph)))sum[c]=(sum[c]||0)+ms;
+ const sum=scrCatSum('phone',ph,scrCatSum('pc',pc));
  const row=(t,ms,big)=>`<div class="flex justify-between gap-2 mb-1" style="${big?'font-size:18px;font-weight:700':'font-size:14px'}"><span>${t}</span><span class="mono">${ms?sdur(ms):'—'}</span></div>`;
- return scrHead('Tiempo'+scrPer(),'')+row('Total',total,1)+row('Computadora',a)+row('Celular',b)+scrCats(sum);
+ return scrHead('Tiempo'+scrPer(),'')+row('Total',total,1)+row('Computadora',a)+row('Celular',b)+scrSec('cat','Por categoría',scrCats(sum,true))+scrSec('app','Por app / programa',scrApps(sum));
 }
-let SCE=false;
-function scrCatEdit(src,apps){
- const sites=src==='pc'?scrData('pc').sites:[],names=[...apps.filter(a=>!(sites.length&&/^brave/i.test(a[0]))),...sites].map(a=>a[0]);
- window.SCN=names;
- return `<div class="mt-2"><button type="button" class="btn sm ${SCE?'on':''}" onclick="SCE=!SCE;render()">✎ Categorías</button>${SCE?`<div class="mt-2" style="max-height:300px;overflow-y:auto">${names.map((n,i)=>`<label class="flex justify-between items-center gap-2 mb-1 text-sm"><span class="truncate">${esc(n)}</span><select class="inp" style="width:auto" onchange="scrCatSet(${i},this.value)">${SCATS.map(c=>`<option ${scrCatOf(n)===c?'selected':''}>${c}</option>`).join('')}</select></label>`).join('')}</div>`:''}</div>`;
-}
-const scrCatSet=(i,c)=>mut(()=>{S.cfg.appCat=S.cfg.appCat||{};S.cfg.appCat[window.SCN[i]]=c});
 function scrDetail(src){
  const per=scrPer(),open=!!SDET[src],o=scrData(src),name=src==='pc'?'Computadora':'Celular';
  const wrap=x=>`<div style="margin:8px 0 4px 8px;padding-left:10px;border-left:2px solid var(--bd);max-height:260px;overflow-y:auto">${x}</div>`;
@@ -1751,11 +1791,13 @@ function scrDetail(src){
  const brave=o.apps.some(a=>/^brave/i.test(a[0]));
  let body=scrHead(name+per,o.apps.length?sdur(scrSum(o.apps)):'—');
  if(!o.apps.length&&!sub&&!o.nav.length)return body+'<div class="text-sm">Sin datos en este período. Probá con 7 días o Total, o sincronizá desde Webtime.</div>';
- body+=scrCats(scrCatSum(src,o))+scrHead(src==='pc'?'Programas':'Aplicaciones','')+scrList(o.apps,sub,SD,open?0:5);
+ body+=scrSec('dcat','Por categoría',scrCats(scrCatSum(src,o),true));
+ const at=body.length;
+ body+=scrList(o.apps,sub,SD,open?0:5);
  if(open&&sub&&!brave)body+=scrHead('Sitios web en Brave'+per,sdur(scrSum(o.sites)))+sub;
  if(open&&o.nav.length)body+=scrHead('Navegación (no suma al total)',sdur(scrSum(o.nav)))+scrList(o.nav,'',false);
  if(o.apps.length>5||o.nav.length||(sub&&!brave))body+=`<button type="button" class="btn sm mt-1 ${open?'on':''}" aria-expanded="${open}" onclick="SDET['${src}']=!SDET['${src}'];render()">${open?'Ocultar detalle':'Ver detalle'}</button>`;
- return body+scrCatEdit(src,o.apps);
+ return body.slice(0,at)+scrSec('dapp',src==='pc'?'Por programa':'Por app',body.slice(at));
 }
 function scrBody(){
  const tabs=`<div class="flex flex-wrap gap-2 mb-2">${scrBtn('t','ov',ST,'Resumen')}${scrBtn('t','pc',ST,'Computadora')}${scrBtn('t','phone',ST,'Celular')}</div><div class="flex flex-wrap gap-2">${scrBtn('r',1,SR,'Este día')}${scrBtn('r',7,SR,'7 días')}${scrBtn('r',30,SR,'30 días')}${scrBtn('r',0,SR,'Total')}${scrBtn('r','avg',SR,'Promedio')}</div><div class="flex justify-end gap-2 mt-2">${scrBtn('d',false,SD,'Barras')}${scrBtn('d',true,SD,'Dona')}</div>`;
