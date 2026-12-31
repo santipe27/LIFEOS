@@ -222,9 +222,31 @@ function migrateInv(){S.inv=S.inv||{};if(!Array.isArray(S.inv.cats))S.inv.cats=I
  S.invHist=S.invHist||{};S.inv.items.forEach(it=>{const k=String(it.n||'').toLowerCase().trim();if(k&&!S.invHist[k])S.invHist[k]={n:it.n,cat:it.cat}})}
 function migrateAV(){S.projectsAV=S.projectsAV||[];S.focusAV=S.focusAV||null}
 migrate();migrate2();migrateJobs();migrateTw();migrateInv();migrateAV();
-const sig=()=>JSON.stringify(S,(k,v)=>k==='upd'||k==='ui'?undefined:v);
+const sig=()=>JSON.stringify(S,(k,v)=>k==='upd'||k==='ui'||k==='log'?undefined:v);
+/* ---- REGISTRO CON FECHA Y HORA DE CADA INGRESO ---- */
+const LOGX=['ui','upd','log','demoAsked'];
+function flat(v,p,m){
+ if(p.startsWith('screen.')&&p.split('.').length===3){m.set(p,JSON.stringify(v));return}
+ if(Array.isArray(v)){const c={};v.forEach(x=>{const j=JSON.stringify(x);let k=x&&x.id!=null?'#'+x.id:'='+j;c[k]=(c[k]||0)+1;if(c[k]>1)k+='~'+c[k];m.set(p+'.'+k,j)})}
+ else if(v&&typeof v==='object'){for(const k in v)if(p||!LOGX.includes(k))flat(v[k],p?p+'.'+k:k,m)}
+ else m.set(p,JSON.stringify(v))}
+const snap=()=>{const m=new Map();flat(S,'',m);return m};
+let SNAP=null;
+function stamp(){if(!SNAP)return;const now=Date.now(),cur_=snap(),L=S.log=S.log||[];
+ const put=(p,v)=>{const l=L[L.length-1];if(v!==null&&l&&l[1]===p&&l[2]!==null&&now-l[0]<60000){l[0]=now;l[2]=v}else L.push([now,p,v])};
+ cur_.forEach((v,p)=>{if(SNAP.get(p)!==v)put(p,p.startsWith('screen.')?'"sincronizado"':v)});
+ SNAP.forEach((v,p)=>{if(!cur_.has(p))put(p,null)});
+ SNAP=cur_}
+const logJoin=(a,b)=>[...new Map([...(a||[]),...(b||[])].map(x=>[x[0]+'|'+x[1]+'|'+x[2],x])).values()].sort((x,y)=>x[0]-y[0]);
+function logTxt(rg){const N={},walk=o=>{if(o&&typeof o==='object'){if(o.id!=null&&(o.n||o.det))N[o.id]=o.n||o.det;Object.values(o).forEach(walk)}};walk(S);
+ const f=t=>{const d=new Date(t);return new Date(t-d.getTimezoneOffset()*6e4).toISOString().slice(0,19).replace('T',' ')};
+ const rows=(S.log||[]).filter(x=>{const d=f(x[0]).slice(0,10);return !rg||d>=rg[0]&&d<=rg[1]}).map(([t,p,v])=>{
+  const path=p.startsWith('=')?p:p.split('.=')[0].split('.').map(k=>N[k.replace('#','')]||k).join(' > ');
+  return f(t)+';'+path+';'+(v===null?'(eliminado)':v.replace(/"([^"]+)"/g,(m,x)=>N[x]?'"'+N[x]+'"':m).replace(/;/g,','))});
+ return '\n\n## Momento de ingreso de cada dato (hora local). Usalo para tendencias y frecuencias.\nfecha_hora_ingreso;campo;valor\n'+rows.join('\n')}
+SNAP=snap();
 let LAST;
-const save=()=>{const n=sig();if(LAST!==undefined&&n!==LAST)S.upd=Date.now();LAST=n;try{localStorage.setItem(K,JSON.stringify(S))}catch(e){toast('No se pudo guardar')}};
+const save=()=>{stamp();const n=sig();if(LAST!==undefined&&n!==LAST)S.upd=Date.now();LAST=n;try{localStorage.setItem(K,JSON.stringify(S))}catch(e){toast('No se pudo guardar')}};
 const updTxt=()=>{if(!S.upd)return 'sin cargas registradas todavía';const d=new Date(S.upd),p=x=>String(x).padStart(2,'0');return 'última carga '+p(d.getDate())+'/'+p(d.getMonth()+1)+'/'+d.getFullYear()+' '+p(d.getHours())+':'+p(d.getMinutes())};
 
 const SGK=['cli','info','ppto','crewn','crewr','step','task','note'];
@@ -339,7 +361,7 @@ function timeCard(){const days=span(TR),tm={},ta={},sc={},ap={};let n=0;
  const row=(l,h,bar)=>`<div class="mb-2"><div class="flex justify-between text-[12px]"><span class="truncate">${l}</span><span class="mono">${f1(h/q)} h</span></div><div style="display:flex;height:7px;background:#232825">${bar}</div></div>`,seg=(h,c)=>`<i style="width:${100*h/max}%;background:${c}"></i>`;
  const top=o=>Object.entries(o).sort((a,b)=>b[1]-a[1]).slice(0,5).map(([k,h])=>esc(k)+' '+f1(h/q)+'h').join(' · ');
  const R0=G.map(g=>({h:tm[g],html:row(esc(g),tm[g],seg(tm[g],gcol(g)))}));
- if(ST)R0.push({h:ST,html:`<div style="cursor:pointer" onclick="TOPEN=!TOPEN;render()">${row('Pantallas '+(TOPEN?'▴':'▾'),ST,C.map(c=>seg(sc[c],col(c))).join(''))}</div>${TOPEN?C.map(c=>`<div class="mb-2 text-[11px]"><span style="color:${col(c)}">■ ${esc(c)} · ${f1(sc[c]/q)} h</span><div class="mono text-[#7A827E]">${top(ap[c])}</div></div>`).join(''):''}`});
+ if(ST)R0.push({h:ST,html:`<div style="cursor:pointer" onclick="TOPEN=!TOPEN;render()">${row('Pantallas '+(TOPEN?'▴':'▾'),ST,C.map(c=>seg(sc[c],col(c))).join(''))}</div>${TOPEN?`<div class="flex flex-wrap gap-x-3 mb-2 text-[11px]">${C.map(c=>`<span style="color:${col(c)}">■ ${esc(c)} ${f1(sc[c]/q)} h</span>`).join('')}</div>`:''}`});
  R0.sort((a,b)=>b.h-a.h);
  return `<div class="pn mb-3"><div class="flex justify-between items-center gap-1 mb-2"><div class="lbl">¿En qué ocupo mi tiempo?${TR>1?' · por día':''}</div><div class="flex gap-1">${[[1,'Hoy'],[7,'7D'],[30,'30D']].map(([v,l])=>`<button class="btn sm ${TR===v?'on':''}" onclick="TR=${v};render()">${l}</button>`).join('')}</div></div>${(TMORE?R0:R0.slice(0,4)).map(x=>x.html).join('')||'<div class="text-sm text-[#7A827E]">Sin registros.</div>'}${R0.length>4?`<button class="btn sm w-full" onclick="TMORE=!TMORE;render()">${TMORE?'▴ Ver menos':'▾ Ver '+(R0.length-4)+' más'}</button>`:''}</div>`}
 function foodCard(fv){const tot={};let T=0,df=0;span(FR).forEach(d=>{const x=S.days[d]||{};T+=den(x);if(den(x))df++;for(const i in x.food||{})tot[i]=(tot[i]||0)+x.food[i]});
@@ -1185,7 +1207,25 @@ let GAN=null,GM=null,GY=false,GXC='sup',GXE=null,GXA='',GXT='',GXD='',GXR=false,
 const gxm=()=>GM||curM();
 const gxMonth=m=>S.gx.items.filter(x=>x.d.startsWith(m)).concat(m<=curM()?S.gx.fix.filter(f=>f.from<=m&&(!f.to||m<=f.to)).map(f=>({id:f.id,d:m+'-01',cat:f.cat,amt:f.amt,det:f.det,fix:true,nod:true})):[]);
 const gxSum=L=>L.reduce((a,x)=>a+(+x.amt||0),0);
-const gxReset=()=>{GXE=null;GXA='';GXT='';GXD='';GXR=false};
+let BUY=[],WSP=null,WSD=30;
+const bKey=t=>String(t||'').toLowerCase().trim();
+const bByName=n=>S.inv.items.find(x=>bKey(x.n)===bKey(n));
+function buyList(){const t=bKey(GXT);if(!t)return '';const ex=bByName(t),sel=new Set(BUY.map(x=>bKey(x.n)));
+ const h=S.inv.items.filter(x=>bKey(x.n).includes(t)&&!sel.has(bKey(x.n))).slice(0,6).map(x=>`<button class="btn sm w-full mb-1" style="text-align:left;text-transform:none" onclick="buyPick('${x.id}')">${esc(x.n)} · ${Math.round(iPct(x))}%</button>`).join('');
+ const cat=((S.invHist||{})[t]||{}).cat;
+ return h+(ex||sel.has(t)?'':`<div class="flex gap-1 mb-1"><button class="btn sm on" style="flex:1;text-transform:none" onclick="buyNew()">+ Añadir «${esc(GXT.trim())}» al inventario</button><select id="buyc" class="inp" style="width:40%">${S.inv.cats.map(c=>`<option value="${c.id}" ${c.id===cat?'selected':''}>${esc(c.n)}</option>`).join('')}</select></div>`)}
+const buyType=v=>{GXT=v;const d=$('#buydd');if(d)d.innerHTML=buyList()};
+const buyAfter=()=>{GXT='';render();setTimeout(()=>{const e=$('#gxt');if(e)e.focus()},30)};
+const buyPick=id=>{const it=iFind(id);if(it){BUY.push({id,n:it.n});buyAfter()}};
+const buyNew=()=>{const n=GXT.trim(),c=($('#buyc')||{}).value||'__x';if(n){BUY.push({n,cat:c});buyAfter()}};
+const buyDel=i=>{BUY.splice(i,1);render()};
+const buyEnter=()=>{const x=bByName(GXT);x?buyPick(x.id):gxSave()};
+function buyUI(){return `<div class="mb-2"><input id="gxt" class="inp w-full" autocomplete="off" placeholder="Detalle o producto comprado…" value="${esc(GXT)}" oninput="buyType(this.value)" onkeydown="if(event.key==='Enter')buyEnter()"><div id="buydd" class="mt-1">${buyList()}</div>${BUY.length?`<div class="flex flex-wrap gap-1">${BUY.map((x,i)=>`<button class="btn sm on" style="text-transform:none" onclick="buyDel(${i})">${esc(x.n)}${x.id?'':' (nuevo)'} ×</button>`).join('')}</div>`:''}</div>`}
+function buyApply(d){BUY.forEach(b=>{let it=(b.id&&iFind(b.id))||bByName(b.n);if(!it){it={id:uid(),n:b.n,cat:b.cat};S.inv.items.push(it);invHistAdd(b.n,b.cat)}Object.assign(it,{pct:100,added:d,upd:d})})}
+function wGapBox(G){const on=WSP&&WSP[2]===WD,[a,b]=on?WSP:G[0],len=b-a;
+ return qkBox(`Hueco · ¿Qué hiciste entre ${hhmm(a)} y ${hhmm(b)}?`,qkRow('time','Actividad',QKN,'QKN=this.value')+`<div class="flex items-center gap-1 mt-1">${on?`<button class="btn" onclick="WSD=Math.max(30,Math.min(WSD,${len})-30);render()">−</button><span class="mono text-sm">${fh(Math.min(WSD,len)/60)}h</span><button class="btn" onclick="WSD=Math.min(${len},WSD+30);render()">+</button><button class="btn sm" onclick="WSP=null;render()">Todo</button>`:`<button class="btn sm" onclick="WSP=[${a},${b},WD];WSD=30;render()">Fraccionar</button>`}<button class="btn on" style="margin-left:auto" onclick="wGapSave(${a},${b})">OK</button></div>`)}
+function wGapSave(a,b){if(!QKN.trim())return toast('Elegí una actividad');const on=WSP&&WSP[2]===WD,d=on?Math.min(WSD,b-a):b-a;QKS='';QKD=d;WSP=on&&a+d<b?[a+d,b,WD]:null;qkSaveTime(a);render()}
+const gxReset=()=>{BUY=[];GXE=null;GXA='';GXT='';GXD='';GXR=false};
 const gxGo=d=>{const m=ymAdd(gxm(),GY?d*12:d);GM=m===curM()?null:m;gxReset();render()};
 const gxView=y=>{GY=y;if(!y)GM=null;gxReset();render()};
 const gxAll=b=>{['gx_add','gx_sum','gx_list','gx_year','gx_imp'].concat(S.gx.cats.map(c=>'gxc_'+c.id)).forEach(k=>S.ui.open[k]=b);save();render()};
@@ -1196,15 +1236,15 @@ const gxRemember=(cat,t)=>{t=String(t||'').trim();if(!t)return;const a=S.gx.det[
 const gxCatAdd=()=>dlg('Nombre de la nueva categoría','',n=>{n=n.trim();if(n)mut(()=>{const id=uid();S.gx.cats.push({id,n,col:PALF[S.gx.cats.length%PALF.length]});GXC=id})});
 const gxCatDel=()=>{const id=GXC;if(S.gx.items.concat(S.gx.fix).some(x=>x.cat===id))return toast('Esa categoría tiene gastos cargados');if(S.gx.cats.length<2)return;dlg('¿Eliminar la categoría?',null,()=>mut(()=>{S.gx.cats=S.gx.cats.filter(c=>c.id!==id);GXC=S.gx.cats[0].id}))};
 function gxEndFix(f,m){if(m>f.from)f.to=ymAdd(m,-1);else S.gx.fix=S.gx.fix.filter(x=>x!==f)}
-function gxSave(){const amt=pnum(GXA),det=GXT.trim(),m=gxm();if(!(amt>0))return toast('Poné el monto');
+function gxSave(){const amt=pnum(GXA),typed=GXT.trim(),det=[typed,BUY.map(x=>x.n).join(', ')].filter(Boolean).join(': '),m=gxm();if(!(amt>0))return toast('Poné el monto');
  const d=GXD&&dOK(GXD)?GXD:(m===curM()?today():m+'-01'),cat=GXC,rec=GXR,id=GXE;
- mut(()=>{QX=false;gxRemember(cat,det);const f=S.gx.fix.find(x=>x.id===id),it=S.gx.items.find(x=>x.id===id);
+ mut(()=>{QX=false;gxRemember(cat,typed);buyApply(d);const f=S.gx.fix.find(x=>x.id===id),it=S.gx.items.find(x=>x.id===id);
   if(f){if(rec&&f.from===m)Object.assign(f,{cat,amt,det});else{const to=f.to;gxEndFix(f,m);if(rec)S.gx.fix.push({id:uid(),cat,amt,det,from:m,to:to||null});else S.gx.items.push({id:uid(),d,cat,amt,det})}}
   else if(rec){if(it)S.gx.items=S.gx.items.filter(x=>x!==it);S.gx.fix.push({id:uid(),cat,amt,det,from:d.slice(0,7),to:null})}
   else if(it)Object.assign(it,{d,cat,amt,det,nod:it.nod&&!GXD});
   else S.gx.items.push({id:uid(),d,cat,amt,det});
   gxReset();toast('Guardado ✓')})}
-const gxEdit=id=>{const x=gxMonth(gxm()).find(z=>z.id===id);if(!x)return;GXE=id;GXC=x.cat;GXA=String(x.amt);GXT=x.det||'';GXD=x.nod?'':x.d;GXR=!!x.fix;S.ui.open.gx_add=true;save();render();setTimeout(()=>{const el=$('#gxform');if(el)el.scrollIntoView({behavior:'smooth',block:'center'})},30)};
+const gxEdit=id=>{const x=gxMonth(gxm()).find(z=>z.id===id);if(!x)return;BUY=[];GXE=id;GXC=x.cat;GXA=String(x.amt);GXT=x.det||'';GXD=x.nod?'':x.d;GXR=!!x.fix;S.ui.open.gx_add=true;save();render();setTimeout(()=>{const el=$('#gxform');if(el)el.scrollIntoView({behavior:'smooth',block:'center'})},30)};
 const gxDel=id=>{const f=S.gx.fix.find(x=>x.id===id),m=gxm();dlg(f?'¿Quitar este gasto fijo? Deja de repetirse desde este mes; los meses anteriores se conservan.':'¿Eliminar este gasto?',null,()=>mut(()=>{if(f)gxEndFix(f,m);else S.gx.items=S.gx.items.filter(x=>x.id!==id);if(GXE===id)gxReset()}))};
 /* importa bloques copiados de Google Sheets: fila de encabezados (mes + categorías) y debajo pares monto / detalle */
 const GMES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
@@ -1230,8 +1270,9 @@ function gxFormHtml(){const m=gxm(),det=(S.gx.det||{})[GXC]||[];
  return `<div id="gxform"><div class="flex flex-wrap gap-2 mb-3">${S.gx.cats.map(c=>`<button class="btn sm" style="${GXC===c.id?`background:${c.col};border-color:${c.col};color:#fff;font-weight:700`:`border-color:${c.col}88`}" onclick="gxCat('${c.id}')">${esc(c.n)}</button>`).join('')}<button class="btn sm" onclick="gxCatAdd()">+ Categoría</button></div>
  <div class="flex flex-wrap gap-2 mb-2">${det.map(t=>`<button class="btn sm" style="text-transform:none" data-t="${esc(t)}" onclick="${GXL?'gxDetDel':'gxPick'}(this)">${esc(t)}${GXL?' ×':''}</button>`).join('')}</div>
  <div class="flex gap-2 mb-3"><button class="btn sm ${GXL?'on':''}" onclick="GXL=!GXL;render()">${GXL?'Listo ✓':'✎ Editar lista'}</button>${GXL?'<button class="btn sm" onclick="gxCatDel()">Eliminar categoría</button>':''}</div>
- <div class="flex gap-2 mb-2"><input id="gxa" class="inp mono" style="flex:1" inputmode="decimal" placeholder="Monto" value="${esc(GXA)}" oninput="GXA=this.value" onkeydown="if(event.key==='Enter')gxSave()"><input id="gxt" class="inp" style="flex:2" placeholder="Detalle (se guarda para la próxima)" value="${esc(GXT)}" oninput="GXT=this.value" onkeydown="if(event.key==='Enter')gxSave()"></div>
- <div class="flex flex-wrap items-center gap-3 mb-3"><input type="date" class="inp mono" style="width:auto" value="${GXD||(m===curM()?today():m+'-01')}" onchange="GXD=this.value"><label class="flex items-center gap-2 text-sm" style="cursor:pointer"><input type="checkbox" ${GXR?'checked':''} onchange="GXR=this.checked" style="width:18px;height:18px;accent-color:#D97746">⟳ Se repite cada mes</label></div>
+ <div class="flex gap-2 mb-2"><input id="gxa" class="inp mono" style="flex:1" inputmode="decimal" placeholder="Monto" value="${esc(GXA)}" oninput="GXA=this.value" onkeydown="if(event.key==='Enter')gxSave()"></div>
+ ${buyUI()}
+  <div class="flex flex-wrap items-center gap-3 mb-3"><input type="date" class="inp mono" style="width:auto" value="${GXD||(m===curM()?today():m+'-01')}" onchange="GXD=this.value"><label class="flex items-center gap-2 text-sm" style="cursor:pointer"><input type="checkbox" ${GXR?'checked':''} onchange="GXR=this.checked" style="width:18px;height:18px;accent-color:#D97746">⟳ Se repite cada mes</label></div>
  <div class="flex gap-2"><button class="btn on flex-1" onclick="gxSave()">${GXE?'GUARDAR CAMBIOS':'AÑADIR'}</button>${GXE?'<button class="btn" onclick="gxReset();render()">Cancelar</button><button class="btn" onclick="gxDel(GXE)">Borrar</button>':''}</div></div>`;}
 let QKFO=true,WNT='',PSEC={},QK=false,QKM='q',QKO='',QKN='',QKD=30,QKS='',QKF='',QKTG=[],QKQ='',WD='',WI=0,WPIN=false,WED={},CIA=[],PVQ='';const QKU={};
 const qkDay=()=>QKM==='w'?WD:today();
@@ -1264,7 +1305,7 @@ function qkEat(id){const n=QKF.trim();let it=id?item('food',id):S.cat.food.find(
 const qkUneat=i=>{const d=qkDay();mut(()=>{const day=S.days[d];day.fi.splice(i,1);recalc(day)})};
 const qkTag=id=>{QKTG=QKTG.includes(id)?QKTG.filter(x=>x!==id):QKTG.concat(id);render()};
 function qkBuy(id){const it=iFind(id);if(!it)return;mut(()=>{const p=QKU[id];if(p){Object.assign(it,p);delete QKU[id]}else{QKU[id]={pct:iPct(it),added:it.added,upd:it.upd||''};Object.assign(it,{pct:100,added:today(),upd:today()})}})}
-function qkPayBox(){if(QKM==='w'&&!GXD)GXD=WD;return qkBox('¿Qué pagaste?',`<div class="flex gap-1 mb-1"><select class="inp" style="flex:1;min-width:0" onchange="GXC=this.value;GXT='';render()">${S.gx.cats.map(c=>`<option value="${c.id}" ${GXC===c.id?'selected':''}>${esc(c.n)}</option>`).join('')}</select><input class="inp mono" style="width:90px" inputmode="decimal" placeholder="Monto" value="${esc(GXA)}" oninput="GXA=this.value"><button class="btn on" onclick="gxSave()">OK</button></div>`+qkRow('pay','Detalle',GXT,'GXT=this.value')+`<div class="lbl mt-2 mb-1">Lo que compré</div>`+qkRow('buy','Buscar en inventario',QKQ,'QKQ=this.value'))}
+function qkPayBox(){if(QKM==='w'&&!GXD)GXD=WD;return qkBox('¿Qué pagaste?',`<div class="flex gap-1 mb-1"><select class="inp" style="flex:1;min-width:0" onchange="GXC=this.value;GXT='';render()">${S.gx.cats.map(c=>`<option value="${c.id}" ${GXC===c.id?'selected':''}>${esc(c.n)}</option>`).join('')}</select><input class="inp mono" style="width:90px" inputmode="decimal" placeholder="Monto" value="${esc(GXA)}" oninput="GXA=this.value"><button class="btn on" onclick="gxSave()">OK</button></div>`+buyUI())}
 const wPast=(n,f)=>Array.from({length:n},(_,i)=>S.days[addD(WD,-i-1)]).filter(e=>e&&f(e));
 function wGaps(){const I=[],add=(e,prev)=>((e||{}).tl||[]).forEach(x=>{const a=toMin(x.s),b=toMin(x.f);if(a==null||b==null||a===b)return;if(prev){if(b<a)I.push([0,b])}else I.push([a,b<a?1440:b])});add(S.days[addD(WD,-1)],1);add(S.days[WD]);
  let c=0;const G=[],end=WD===today()?qkNow():1440;I.sort((a,b)=>a[0]-b[0]).concat([[end,end]]).forEach(([a,b])=>{a=Math.min(a,end);if(a-c>=90)G.push([c,a]);c=Math.max(c,b)});return G}
@@ -1282,8 +1323,8 @@ function wGo(d,end){if(end)return qkClose();WI+=d;QKO=QKN=QKS=QKF='';QKD=30;gxRe
 function wStep(){cur=WD;CIA=[];ci();const al=CIA.findIndex(c=>c[0]==='alg'),seq=CIA.map((c,x)=>x);if(WPIN)seq.splice(al+1,0,'reg','md');seq.push('gx');const n=seq.length;WI=Math.max(0,Math.min(WI,n-1));const cs=seq[WI],steps=seq.map(x=>x==='reg'?'Registro':x==='md'?'Ánimo':x==='gx'?'Gastos':CIA[x][1]);let h='';
  if(typeof cs==='number'){const [k,,,body]=CIA[cs];
   if(k==='food')h=qkFoodBox();
-  else{const W=wCheck(k);if(W.length)h=`<div class="text-sm mb-2" style="color:#D97746">${W.map(esc).join('<br>')}</div>`;
-   if(k==='time'&&W.length){const [a,b]=wGaps()[0];if(!QKS&&QKD===30)QKD=Math.max(30,Math.floor((b-a)/30)*30);h+=`<div class="lbl mb-1">¿Qué hiciste a las ${hhmm(a)}?</div>`+qkTimeBox(a)}
+  else{const W=wCheck(k);if(W.length&&k!=='time')h=`<div class="text-sm mb-2" style="color:#D97746">${W.map(esc).join('<br>')}</div>`;
+   if(k==='time'&&(W.length||WSP&&WSP[2]===WD))h+=wGapBox(wGaps());
    h+=body().replace('privOpen()','wPin()')}}
  else if(cs==='gx'){const L=S.gx.items.filter(x=>x.d===WD);h=`<div class="text-sm mb-2">${L.length?L.map(x=>esc(x.det||'Gasto')+' '+mny(x.amt)).join('<br>'):'Todavía no cargaste gastos de este día.'}</div>`+qkPayBox()}
  else if(cs==='reg'){const t=PVT;PVT='reg';PSEC={};priv();PVT=t;h=qkBox('Registro del día',PSEC.pv_day())}
@@ -1485,7 +1526,8 @@ if(!rg)S.projectsAV.forEach(p=>{if(!(p.tasks||[]).length||p.note)R.push(['','Pro
   return R}
 const csvText=rg=>[HDR].concat(buildRows(rg).map(r=>r.map(csvEsc).join(';'))).join('\n');
 const locText=rg=>{const L=locDays().filter(([d])=>!rg||(d>=rg[0]&&d<=rg[1]));return L.length?['','## Dónde estuve cada día (comparar tendencias de casa, Montevideo y otros)','fecha;lugar',...L.map(([d,l])=>d+';'+LOC[l][0])].join('\n'):''};
-const aiText=rg=>['# Registro personal "Life OS" exportado el '+today()+' · '+exLbl(rg),'# Instrucción sugerida para la IA: analiza estos datos de hábitos y trabajo; encuentra patrones y correlaciones (alimentación vs. entrenamiento vs. alergias vs. horas de trabajo), rachas, huecos de registro, y dame conclusiones y recomendaciones concretas.','# Columnas (separador ;): fecha;pilar;concepto;valor;detalle. Una fila por dato.','# Pilares: Alimentación (comida; categorías separadas por |) · Entrenamiento (actividad; grupo) y sus duración (min) / intensidad (1-5) · Horas del día (actividad; horario HH:MM-HH:MM u horas; categoría // nota // @proyecto:Nombre o @trabajo:Nombre) · Tareas hechas / Tareas avance (% del día) · Higiene · rutina (1/0 por cada vez del día) · Alergia · X (intensidad 1-5, tratamiento; sin fila = bien) · Compras (artículo; categoría) · Notas.','# Filas sin fecha: tareas pendientes (o recurrentes), pasos de proyectos del Taller ("Proyecto · …") y de proyectos audiovisuales ("ProyectoAV · …") (fila ficha = avance % y nota), trabajos (ficha: rodaje|ppto|cobrado|estado [nap=ppto sin aprobar, ap=aprobado, rod=rodaje realizado, fin=terminado y cobrado]|total pagado a otros|todos pagados 1/0; más filas horario, detalle ppto, contratante, colaborador [nombre|rol|monto|pagado 1/0] y otras notas).','# Inventario del hogar: filas sin fecha "Inventario · Categoría" (concepto = producto; valor = % que queda; detalle = fecha de ingreso y días).',csvText(rg),locText(rg)].join('\n');
+const aiBase=rg=>['# Registro personal "Life OS" exportado el '+today()+' · '+exLbl(rg),'# Instrucción sugerida para la IA: analiza estos datos de hábitos y trabajo; encuentra patrones y correlaciones (alimentación vs. entrenamiento vs. alergias vs. horas de trabajo), rachas, huecos de registro, y dame conclusiones y recomendaciones concretas.','# Columnas (separador ;): fecha;pilar;concepto;valor;detalle. Una fila por dato.','# Pilares: Alimentación (comida; categorías separadas por |) · Entrenamiento (actividad; grupo) y sus duración (min) / intensidad (1-5) · Horas del día (actividad; horario HH:MM-HH:MM u horas; categoría // nota // @proyecto:Nombre o @trabajo:Nombre) · Tareas hechas / Tareas avance (% del día) · Higiene · rutina (1/0 por cada vez del día) · Alergia · X (intensidad 1-5, tratamiento; sin fila = bien) · Compras (artículo; categoría) · Notas.','# Filas sin fecha: tareas pendientes (o recurrentes), pasos de proyectos del Taller ("Proyecto · …") y de proyectos audiovisuales ("ProyectoAV · …") (fila ficha = avance % y nota), trabajos (ficha: rodaje|ppto|cobrado|estado [nap=ppto sin aprobar, ap=aprobado, rod=rodaje realizado, fin=terminado y cobrado]|total pagado a otros|todos pagados 1/0; más filas horario, detalle ppto, contratante, colaborador [nombre|rol|monto|pagado 1/0] y otras notas).','# Inventario del hogar: filas sin fecha "Inventario · Categoría" (concepto = producto; valor = % que queda; detalle = fecha de ingreso y días).',csvText(rg),locText(rg)].join('\n');
+const aiText=rg=>aiBase(rg)+logTxt(rg);
 const dlFile=(name,text,type)=>{const b=new Blob([text],{type:type||'text/plain;charset=utf-8'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},800)};
 const cpTxt=(t,msg)=>{const ok=()=>toast(msg||'Copiado ✓'),fb=()=>{const a=document.createElement('textarea');a.value=t;a.style.cssText='position:fixed;opacity:0;top:0;left:0';document.body.appendChild(a);a.select();try{document.execCommand('copy');ok()}catch(e){toast('No se pudo copiar')}a.remove()};try{navigator.clipboard.writeText(t).then(ok,fb)}catch(e){fb()}};
 let EXP='sem',EXD=null;
@@ -1527,16 +1569,16 @@ function m3(b,l,r,p,key){
  if(key==='note'&&typeof l==='string'&&typeof r==='string')return l.includes(r)?l:r.includes(l)?r:l+'\n'+r;
  return p==='r'?r:l}
 function mergeData(d,base){const p=(d.upd||0)>(S.upd||0)?'r':'l',ui=S.ui,o=m3(base,S,d,p);
- o.ui=ui;Object.values(o.days||{}).forEach(e=>{if(e&&e.tw&&e.tw.length)twSync(e)});S=o}
+ o.ui=ui;o.log=logJoin(S.log,d.log);Object.values(o.days||{}).forEach(e=>{if(e&&e.tw&&e.tw.length)twSync(e)});S=o;SNAP=snap()}
 const imMerge=(d,base)=>{try{localStorage.setItem(K+'.prev',JSON.stringify(S))}catch(e){}const u=Math.max(S.upd||0,d.upd||0);mergeData(d,base);try{MIG()}catch(e){}S.upd=u;LAST=sig();save();EXM=null;CFGP=null;cur=today();render();scrollTo(0,0);toast('Datos fusionados ✓')};
-const imApply=o=>{try{localStorage.removeItem(K+'.base')}catch(e){}try{localStorage.setItem(K+'.prev',JSON.stringify(S))}catch(e){}S=o;S.demoAsked=true;try{MIG()}catch(e){}LAST=sig();save();EXM=null;CFGP=null;v='dash';cur=today();render();scrollTo(0,0);toast('Datos importados ✓')};
+const imApply=o=>{try{localStorage.removeItem(K+'.base')}catch(e){}try{localStorage.setItem(K+'.prev',JSON.stringify(S))}catch(e){}S=o;S.demoAsked=true;try{MIG()}catch(e){}SNAP=snap();LAST=sig();save();EXM=null;CFGP=null;v='dash';cur=today();render();scrollTo(0,0);toast('Datos importados ✓')};
 const imJson=t=>{let o;try{o=JSON.parse(String(t).trim())}catch(e){return toast('El texto no es un respaldo válido')}const d=(o&&o.app==='lifeos'&&o.data)?o.data:o;if(!d||!d.cfg||!d.cat||typeof d.days!=='object')return toast('Esto no parece un respaldo de Life OS');
  if(o.partial&&IMM!=='merge')return toast('Es un respaldo parcial de 7 días: elegí "Fusionar"');
  if(IMM==='merge')return dlg('Se van a FUSIONAR los datos del respaldo ('+Object.keys(d.days).length+' días, '+((d.projects||[]).length+(d.projectsAV||[]).length)+' proyectos, '+(d.jobs||[]).length+' trabajos'+(o.exported?', exportado el '+String(o.exported).slice(0,10):'')+') con los de este dispositivo. No se borra nada de lo que ya tienes. Antes se guarda una copia por si necesitas volver atrás. ¿Continuar?',null,()=>imMerge(d));
  dlg('Se van a REEMPLAZAR todos los datos de este dispositivo por los del respaldo ('+Object.keys(d.days).length+' días, '+((d.projects||[]).length+(d.projectsAV||[]).length)+' proyectos, '+(d.jobs||[]).length+' trabajos'+(o.exported?', exportado el '+String(o.exported).slice(0,10):'')+'). Antes se guarda una copia de lo actual por si necesitas volver atrás. ¿Continuar?',null,()=>imApply(d))};
 const imFile=f=>{if(!f)return;const r=new FileReader();r.onload=()=>imJson(r.result);r.onerror=()=>toast('No se pudo leer el archivo');r.readAsText(f)};
 const imText=()=>imJson(document.getElementById('imta').value);
-const imPrev=()=>{let t=null;try{t=localStorage.getItem(K+'.prev')}catch(e){}if(!t)return toast('No hay copia previa');dlg('¿Volver al estado que tenías antes de la última importación? Se reemplazan los datos actuales.',null,()=>{let o;try{o=JSON.parse(t)}catch(e){return toast('La copia previa está dañada')}try{localStorage.removeItem(K+'.prev')}catch(e){}S=o;S.demoAsked=true;try{MIG()}catch(e){}LAST=sig();save();EXM=null;render();toast('Estado anterior restaurado ✓')})};
+const imPrev=()=>{let t=null;try{t=localStorage.getItem(K+'.prev')}catch(e){}if(!t)return toast('No hay copia previa');dlg('¿Volver al estado que tenías antes de la última importación? Se reemplazan los datos actuales.',null,()=>{let o;try{o=JSON.parse(t)}catch(e){return toast('La copia previa está dañada')}try{localStorage.removeItem(K+'.prev')}catch(e){}S=o;S.demoAsked=true;try{MIG()}catch(e){}SNAP=snap();LAST=sig();save();EXM=null;render();toast('Estado anterior restaurado ✓')})};
 /* para IA */
 const ldObj=()=>{const hasta=today(),desde=addD(hasta,-6),days={};keys().forEach(d=>{if(d>=desde&&d<=hasta)days[d]=S.days[d]});const ds=JSON.stringify(days),used=x=>x&&x.id!==undefined&&ds.includes('"'+x.id+'"'),cat={};Object.keys(S.cat||{}).forEach(k=>{if(Array.isArray(S.cat[k]))cat[k]=S.cat[k].filter(used)});
  return {app:'lifeos',format:1,partial:'7d',ver:VER,exported:new Date().toISOString(),data:{cfg:JSON.parse(JSON.stringify(S.cfg||{})),cat,days,tasks:(S.tasks||[]).filter(used),upd:S.upd||0}}};
@@ -1594,7 +1636,7 @@ const xlDown=()=>{const rg=exRange(),sh=xlSheets(rg);if(!sh[0][2].length&&sh.len
  const wb=XLSX.utils.book_new();sh.forEach(([n,h,rows,w])=>{const ws=XLSX.utils.aoa_to_sheet([h].concat(rows));ws['!cols']=w.map(x=>({wch:x}));if(rows.length)ws['!autofilter']={ref:XLSX.utils.encode_range({s:{r:0,c:0},e:{r:rows.length,c:h.length-1}})};XLSX.utils.book_append_sheet(wb,ws,n)});
  XLSX.writeFile(wb,'LifeOS_planilla_'+(rg?rg[0]+'_a_'+rg[1]:'todo')+'.xlsx');toast('Planilla descargada ✓')};
 /* borrar todo */
-const wipeDo=()=>{try{localStorage.removeItem(K);localStorage.removeItem(K+'.prev')}catch(e){}S=fresh();S.demoAsked=true;MIG();save();EXM=null;CFGP=null;v='dash';cur=today();render();scrollTo(0,0);toast('Todos los datos fueron borrados')};
+const wipeDo=()=>{try{localStorage.removeItem(K);localStorage.removeItem(K+'.prev')}catch(e){}S=fresh();S.demoAsked=true;MIG();SNAP=snap();save();EXM=null;CFGP=null;v='dash';cur=today();render();scrollTo(0,0);toast('Todos los datos fueron borrados')};
 const wipe2=()=>dlg('ÚLTIMA CONFIRMACIÓN: se borrará absolutamente todo y esta acción NO se puede deshacer. ¿Borrar todo definitivamente?',null,wipeDo);
 const wipe1=()=>dlg('¿Seguro que quieres BORRAR TODOS los datos de la app (días, proyectos, trabajos, inventario y ajustes)? Esta acción no se puede deshacer. Si dudas, cancela y descarga antes un respaldo completo.',null,wipe2);
 /* paneles */
@@ -1656,7 +1698,7 @@ const b=document.getElementById('syb');
 const ls=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){return null}};
 const hash=s=>{let h=5381;for(let i=0;i<s.length;i++)h=(h*33^s.charCodeAt(i))>>>0;return h+':'+s.length};
 const empty=()=>!Object.keys(S.days||{}).length&&!(S.jobs||[]).length&&!(S.projects||[]).length&&!(S.projectsAV||[]).length&&!((S.gx||{}).items||[]).length&&!((S.gx||{}).fix||[]).length&&!((S.mood||{}).items||[]).length;
-const sigOf=o=>JSON.stringify(o,(k,v)=>k==='upd'||k==='ui'?undefined:v);
+const sigOf=o=>JSON.stringify(o,(k,v)=>k==='upd'||k==='ui'||k==='log'?undefined:v);
 /* guarda como base exactamente lo que quedó en Drive */
 const done=(mt,fid,data,msg)=>{ls(MK,JSON.stringify({mt,fid,h:hash(sigOf(data))}));ls(K+'.base',JSON.stringify(data));toast(msg)};
 function auth(){return new Promise((ok,no)=>{
